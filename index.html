@@ -171,7 +171,7 @@ details{margin-top:14px}summary{cursor:pointer;min-height:44px;padding-top:9px}
 <div class="row"><button class="main" id="ledread">Lire les couleurs du clavier</button><label>Mémoire affichée sur le clavier <select id="ledm"></select></label></div>
 <div id="ledok" hidden><div id="ledg"></div>
 <div class="row"><button id="ledlive">Mêmes couleurs que le Live</button><button id="ledall">Tous comme le pad 1</button><button id="ledback">Remettre les couleurs d’avant</button><button id="ledsave">Garder après extinction</button></div></div>
-<p class="tip" id="ledsay" role="status">Reliez le clavier, puis lisez ses couleurs. Rien n’est modifié pendant la lecture.</p></details></div>
+<p class="tip" id="ledsay" role="status">Reliez le clavier, puis lisez ses couleurs. Rien n’est modifié pendant la lecture.</p><details><summary>Diagnostic, si les couleurs ne changent pas</summary><div class="row"><button id="ledcopy">Copier le diagnostic</button></div><pre id="leddiag" style="white-space:pre-wrap;font-size:13px;user-select:text"></pre></details></details></div>
 <div class="tiroir" id="d-projet">
 <div class="row"><input type="text" id="pname" maxlength="40" placeholder="Nom du projet" aria-label="Nom du projet"><button class="main" id="psave">Enregistrer le projet</button><button id="pnew">Nouveau projet</button></div>
 <div class="row"><select id="plist" aria-label="Projets enregistrés"></select><button id="popen">Ouvrir</button><button id="pdel">Supprimer</button></div>
@@ -265,7 +265,7 @@ details{margin-top:14px}summary{cursor:pointer;min-height:44px;padding-top:9px}
 <li>« Mesures par boucle » vaut pour les boucles encore vides.</li>
 <li>Votre travail en cours est gardé automatiquement dans ce navigateur. Pour une copie sûre, utilisez « Sauvegarder en fichier ».</li>
 <li>Sur le Chromebook : barre d'espace pour lecture ou pause, touche R pour enregistrer.</li>
-<li>Couleurs des pads du clavier : « Connexion », puis « Couleurs des pads du clavier ». Lisez d’abord les couleurs, puis touchez celle à changer. « Remettre les couleurs d’avant » revient à celles de la première lecture. Dans le Live, « Couleurs sur le clavier » donne à chaque pad du clavier la couleur de sa boucle et la met à jour quand vous changez de boucle ; un deuxième clic remet les couleurs d’avant.</li>
+<li>Couleurs des pads du clavier : « Connexion », puis « Couleurs des pads du clavier ». Lisez d’abord les couleurs, puis touchez celle à changer. « Remettre les couleurs d’avant » revient à celles de la première lecture. Dans le Live, chaque pad du clavier prend tout seul la couleur de sa boucle en Bluetooth ; en USB, cliquez une fois sur « Couleurs sur le clavier ». Quand le bouton est jaune, un clic remet les couleurs d’avant.</li>
 <li>Pas de connexion : coupez le Bluetooth de l'iPhone et vérifiez que le voyant du clavier clignote.</li>
 <li>Délai entre la touche et le son : dans « Connexion », « Son » sur « Le plus rapide », clavier branché en USB, et pas de casque ni d'enceinte Bluetooth.</li>
 <li>Craquements : dans « Connexion », le réglage « Son » reste toujours sur votre choix. Si ça craque, coupez quelques boucles, ou essayez « Réactif ».</li>
@@ -2107,7 +2107,7 @@ async function ble(all){
   if(!navigator.bluetooth)return say("Ce navigateur ne permet pas la connexion Bluetooth. Ouvrez ce fichier dans Chrome, sur le Chromebook.");
   try{
     say('Choisissez le SMK-25 dans la fenêtre de Chrome…');
-    const dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:[SVC,0xae40]}:{filters:[{services:[SVC]},{namePrefix:'SMK'}],optionalServices:[SVC,0xae40]});
+    const dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:[SVC,0xae40,0xae00]}:{filters:[{services:[SVC]},{namePrefix:'SMK'}],optionalServices:[SVC,0xae40,0xae00]});
     if(current&&current!==dev&&current.gatt.connected)current.gatt.disconnect();
     current=dev;
     dev.ongattserverdisconnected=()=>{if(!dev.ready)return;dev.ready=false;panic();say('Clavier déconnecté. Ouvrez « Connexion » pour le relier de nouveau.')};
@@ -2192,7 +2192,8 @@ function draw(){
 /* ---------- Couleurs des pads du clavier ----------
    Même protocole que MidiSuite (relevé par les projets smc-pad et DiscoFloor). On lit d'abord toute la mémoire, on n'écrit
    que si on y reconnaît la structure du SMK-25 II, et seulement les octets de couleur. */
-const LED={P:2504,PAD:126,REC:74,MAX:20032,CH:1009},ledPk=(op,b)=>{const n=b.length;return[0,0x59,op,n&255,n>>8&255,n>>16&255,...b,~b.reduce((a,x)=>a+x,0)&255]},
+let ledLog=[];const ledNote=t=>{ledLog.push(t);if(ledLog.length>70)ledLog.splice(35,1);$('leddiag').textContent=ledLog.join(String.fromCharCode(10))},ledH=a=>[...a].map(x=>x.toString(16).padStart(2,'0')).join(' ');
+const LED={R:5,P:2504,PAD:126,REC:74,MAX:20032,CH:1009},ledPk=(op,b)=>{const n=b.length;return[0,0x59,op,n&255,n>>8&255,n>>16&255,...b,~b.reduce((a,x)=>a+x,0)&255]},
   ledLe=(v,n)=>Array.from({length:n},(_,i)=>v>>>(8*i)&255),
   led7=a=>{const o=[0xf0];let c=0,n=0;for(const x of a){c|=x<<n;n+=8;while(n>=7){o.push(c&127);c>>=7;n-=7}}if(n)o.push(c&127);o.push(0xf7);return o},
   led8=a=>{const o=[];let c=0,n=0;for(const x of a.slice(1,-1)){c|=x<<n;n+=7;while(n>=8){o.push(c&255);c>>=8;n-=8}}return o};
@@ -2200,39 +2201,48 @@ function ledOpen(b){                          // paquet complet et juste ? sinon
   if(b.length<7||b[0]||b[1]!==0x59)return null;const n=b[3]|b[4]<<8|b[5]<<16;if(b.length<n+7)return null;
   const d=b.slice(6,6+n);return(~d.reduce((a,x)=>a+x,0)&255)===b[6+n]?{op:b[2],d}:null}
 let ledIo=null,ledMem=null,ledBase=[],ledBusy=false,ledSx=null,ledWait=null;
-let ledTell=false,ledAuto=!!load('smk-ledauto',0),ledSig='',ledFor=null,ledKo=null,ledT=0;
+let ledTell=false,ledAuto=!!load('smk-ledsuit',1),ledRest=[],ledSig='',ledFor=null,ledKo=null,ledT=0;
 const ledSay=t=>{$('ledsay').textContent=t;if(ledTell)say(t)},ledHex=a=>'#'+a.map(x=>x.toString(16).padStart(2,'0')).join(''),ledAsk=(io,op,b,ms=1500)=>new Promise((ok,no)=>{
   const to=setTimeout(()=>{ledWait=null;no(Error('sans réponse'))},ms);
-  ledWait=p=>{if(op===0x22?p.op!==0:p.op!==op)return;if(op===0x23&&b.slice(1,5).some((x,i)=>p.d[1+i]!==x))return;clearTimeout(to);ledWait=null;op===0x22&&p.d[0]?no(Error('refusé')):ok(p.d)};
+  ledWait=p=>{if(op===0x22?p.op!==0&&p.op!==0x22:p.op!==op)return;if(op===0x23&&b.slice(1,5).some((x,i)=>p.d[1+i]!==x))return;clearTimeout(to);ledWait=null;op===0x22&&!p.op&&p.d[0]?no(Error('refusé')):ok(p.d)};
   Promise.resolve(io.send(ledPk(op,b))).catch(e=>{clearTimeout(to);ledWait=null;no(e)})});
 async function ledLink(){
   if(current?.ready){
     if(ledIo?.dev===current&&ledIo.ch.service.device.gatt.connected)return ledIo;
-    let sv;try{sv=await current.gatt.getPrimaryService(0xae40)}catch{throw Error('Le clavier ne donne pas accès à ses réglages en Bluetooth. Essayez avec le câble USB.')}
-    const tx=await sv.getCharacteristic(0xae41),rx=await sv.getCharacteristic(0xae42);let buf=[];
+    let sv,u=0xae40;try{sv=await current.gatt.getPrimaryService(u)}catch(e){ledNote('service AE40 : '+e.name);try{u=0xae00;sv=await current.gatt.getPrimaryService(u)}catch(e){ledNote('service AE00 : '+e.name)}}if(!sv){throw Error('Le clavier ne donne pas accès à ses réglages en Bluetooth. Essayez avec le câble USB.')}
+    const tx=await sv.getCharacteristic(u+1),rx=await sv.getCharacteristic(u+2);let buf=[];
     rx.oncharacteristicvaluechanged=e=>{const v=e.target.value;buf.push(...new Uint8Array(v.buffer,v.byteOffset,v.byteLength));const p=ledOpen(buf);if(p){buf=[];ledWait?.(p)}};
-    await rx.startNotifications();
+    await rx.startNotifications();ledNote('Bluetooth relié, service '+u.toString(16));
     return ledIo={dev:current,ch:tx,send:a=>{buf=[];return tx.writeValueWithoutResponse(new Uint8Array(a))}}}
+  if(ledIo?.usb&&access&&ledFor===access)return ledIo;
   if(!navigator.requestMIDIAccess)throw Error('Connectez d’abord le clavier.');
   try{ledSx=ledSx||await navigator.requestMIDIAccess({sysex:true})}catch{throw Error('Chrome n’a pas autorisé le réglage du clavier. Acceptez sa demande, puis recommencez.')}
   const up=m=>[...m.values()].filter(x=>x.state==='connected'),rk=x=>/private/i.test(x.name)?0:/smk|sinco|vave/i.test(x.name)?1:2;
   up(ledSx.inputs).forEach(x=>x.onmidimessage=e=>{if(e.data[0]!==0xf0)return;const p=ledOpen(led8([...e.data]));if(p)ledWait?.(p)});
-  for(const o of up(ledSx.outputs).sort((a,b)=>rk(a)-rk(b))){const io={send:a=>o.send(led7(a))};try{await ledAsk(io,0x11,[],500);return ledIo=io}catch{}}
+  for(const o of up(ledSx.outputs).sort((a,b)=>rk(a)-rk(b))){const io={usb:1,send:a=>o.send(led7(a))};try{const id=await ledAsk(io,0x11,[],500);ledNote('USB, port « '+o.name+' » : '+String.fromCharCode(...id.filter(x=>x>31&&x<127)));return ledIo=io}catch{ledNote('USB, port « '+o.name+' » : pas de réponse')}}
   throw Error(up(ledSx.outputs).length?'Le clavier est branché mais ne répond pas aux demandes de réglage. Débranchez-le, rebranchez-le, puis recommencez.':'Clavier introuvable. Connectez-le en Bluetooth, ou branchez le câble USB.')}
-const ledGet=async(io,at,n)=>(await ledAsk(io,0x23,[5,...ledLe(at,4),...ledLe(n,3)])).slice(8,8+n),ledPut=(io,at,d)=>ledAsk(io,0x22,[5,...ledLe(at,4),...ledLe(d.length,3),...d]);
+const ledGet=async(io,at,n,ms)=>(await ledAsk(io,0x23,[LED.R,...ledLe(at,4),...ledLe(n,3)],ms)).slice(8,8+n),ledPut=async(io,at,d)=>{try{return await ledAsk(io,0x22,[LED.R,...ledLe(at,4),...ledLe(d.length,3),...d])}catch(e){
+  if(e.message!=='sans réponse'||!d.length)throw e;const q=await ledGet(io,at,d.length);ledNote('écriture '+at+' sans accusé, relu : '+ledH(q));if(d.some((x,i)=>x!==q[i]))throw e}};
 const ledAt=(m,i)=>ledBase[m]+LED.PAD+LED.REC*i+5;
 function ledFind(d){                          // chaque mémoire contient la suite 0 à 24 (les 25 touches), puis 32 pads bien formés
   const r=[];for(let i=0;i+LED.P-5<=d.length;i++){let k=0;while(k<25&&d[i+k]===k)k++;if(k<25||i<5)continue;const b=i-5;let ok=b+LED.P<=d.length;
     for(let j=0;j<32&&ok;j++){const q=b+LED.PAD+LED.REC*j;ok=d[q]<8&&d[q+1]<16&&d[q+2]<128&&d[q+3]<128&&d[q+4]<128}if(ok){r.push(b);i+=LED.P-6}}
   return r}
 async function ledDo(f){if(ledBusy)return false;ledBusy=true;let ok=false;document.querySelectorAll('#led button').forEach(b=>b.disabled=true);
-  try{await f(await ledLink());ok=true}catch(e){ledIo=null;ledSay(e.message==='sans réponse'?'Le clavier n’a pas répondu. Vérifiez qu’il est allumé, puis recommencez.':e.message==='refusé'?'Le clavier a refusé cette modification. Rien d’autre n’a été envoyé.':e.message)}
+  try{await f(await ledLink());ok=true}catch(e){ledIo=null;ledNote('arrêt : '+e.message);ledSay(e.message==='sans réponse'?'Le clavier n’a pas répondu. Vérifiez qu’il est allumé, puis recommencez.':e.message==='refusé'?'Le clavier a refusé cette modification. Rien d’autre n’a été envoyé.':e.message)}
   ledBusy=false;document.querySelectorAll('#led button').forEach(b=>b.disabled=false);return ok}
 const ledRead=()=>ledDo(async io=>{
   $('ledok').hidden=true;ledSay('Lecture du clavier…');ledMem=null;
-  try{await ledAsk(io,0x11,[],800)}catch{}try{await ledAsk(io,0x23,[4,0,0,0,0,12,0,0],800)}catch{}
-  const d=[];while(d.length<LED.MAX){let q;const n=Math.min(LED.CH,LED.MAX-d.length);try{q=await ledGet(io,d.length,n)}catch(e){try{q=await ledGet(io,d.length,n)}catch{if(!d.length)throw e;break}}if(!q.length)break;d.push(...q);ledSay(`Lecture du clavier… ${Math.round(d.length/LED.MAX*100)} %`)}
+  try{const q=await ledAsk(io,0x11,[],800);ledNote('clavier : '+String.fromCharCode(...q.filter(x=>x>31&&x<127)))}catch(e){ledNote('identité : '+e.message)}
+  try{ledNote('réglages en cours : '+ledH((await ledAsk(io,0x23,[4,0,0,0,0,12,0,0],800)).slice(8)))}catch(e){ledNote('réglages en cours : '+e.message)}
+  LED.R=5;let ch=0,d=[];const sig=q=>q.length>29&&q.slice(5,30).every((x,k)=>x===k);
+  for(const n of[1009,240,64]){try{d=await ledGet(io,0,n,1200);if(d.length){ch=n;ledNote('zone 5, paquet '+n+' : '+ledH(d.slice(0,40)));break}}catch(e){ledNote('zone 5, paquet '+n+' : '+e.message)}}
+  if(!sig(d))for(let r=0;r<13;r++){if(r===5)continue;LED.R=r;try{const q=await ledGet(io,0,64,400);ledNote('zone '+r+' : '+ledH(q.slice(0,40)));if(sig(q)){d=q;ch=ch||64;break}}catch(e){ledNote('zone '+r+' : '+e.message)}if(r===12)LED.R=5}
+  if(!d.length)throw Error('sans réponse');
+  while(d.length<LED.MAX){let q;const n=Math.min(ch,LED.MAX-d.length);try{q=await ledGet(io,d.length,n)}catch(e){try{q=await ledGet(io,d.length,n)}catch{break}}if(!q.length)break;d.push(...q);ledSay(`Lecture du clavier… ${Math.round(d.length/LED.MAX*100)} %`)}
+  ledNote('lu : '+d.length+' octets, zone '+LED.R);
   ledBase=ledFind(d);
+  ledNote('mémoires reconnues : '+ledBase.length+(ledBase.length?', pad 1 : '+ledH(d.slice(ledBase[0]+LED.PAD,ledBase[0]+LED.PAD+12)):''));
   if(!ledBase.length)throw Error('Le clavier répond, mais sa mémoire n’est pas rangée comme prévu. Par sécurité, rien n’a été modifié.');
   ledMem=d;const old=load('smk-led0',{});ledBase.forEach((b,m)=>{old[b]=old[b]||Array.from({length:32},(_,i)=>d.slice(ledAt(m,i),ledAt(m,i)+4))});store('smk-led0',old);
   const was=+load('smk-ledm',0);$('ledm').replaceChildren(...ledBase.map((_,m)=>new Option(m+1,m)));$('ledm').value=was<ledBase.length?was:0;
@@ -2240,39 +2250,43 @@ const ledRead=()=>ledDo(async io=>{
 function drawLed(){const E=(t,p={},...k)=>{const x=Object.assign(document.createElement(t),p);x.append(...k);return x};const m=+$('ledm').value;$('ledg').replaceChildren(...Array.from({length:16},(_,i)=>{const a=ledAt(m,i),c=E('input',{type:'color',value:ledHex(ledMem.slice(a,a+3))});
   c.setAttribute('aria-label','Couleur du pad '+(i+1));c.onchange=()=>ledSend([[i,c.value]]);return E('label',{},c,String(i+1))}))}
 const ledSend=l=>ledDo(io=>ledWrite(io,l.flatMap(([i,c])=>{const v=[1,3,5].map(k=>parseInt(c.slice(k,k+2),16));return[[i,v],[i+16,v]]})));   // les deux banques de 16 pads
-async function ledWrite(io,l){                // [pad 0-31, [r,v,b,(niveau)]] : n'envoie que ce qui change, puis relit pour vérifier
-  const m=+$('ledm').value,done=[];ledSay('Envoi au clavier…');
+async function ledWrite(io,l,m=+$('ledm').value){                // [pad 0-31, [r,v,b,(niveau)]] : n'envoie que ce qui change, puis relit pour vérifier
+  const done=[];ledSay('Envoi au clavier…');
   for(const[i,v]of l){const a=ledAt(m,i),lv=v[3]??(v.some(Boolean)&&!ledMem[a+3]?255:ledMem[a+3]);
     if(v.slice(0,3).some((x,k)=>x!==ledMem[a+k])){await ledPut(io,a,v.slice(0,3));v.slice(0,3).forEach((x,k)=>ledMem[a+k]=x);done.push(a)}
     if(lv!==ledMem[a+3]){await ledPut(io,a+3,[lv]);ledMem[a+3]=lv}}
   drawLed();if(done.length){const a=done[0],q=await ledGet(io,a,3);if(q.some((x,k)=>x!==ledMem[a+k]))throw Error('Le clavier a répondu, mais la couleur n’a pas été enregistrée.')}
-  ledSay(done.length?'C’est envoyé. « Garder après extinction » conserve ces couleurs dans le clavier.':'Les pads ont déjà ces couleurs.')}
+  ledNote('mémoire '+(m+1)+' : '+done.length+' couleurs écrites');ledSay(done.length?'C’est envoyé. « Garder après extinction » conserve ces couleurs dans le clavier.':'Les pads ont déjà ces couleurs.')}
 function ledVif(c){                           // couleur de l'écran rendue plus franche : les pastels paraissent blancs sur une LED
   const v=[1,3,5].map(k=>parseInt(c.slice(k,k+2),16)),a=Math.min(...v),b=Math.max(...v);return ledHex(b===a?v:v.map(x=>Math.round(255*(x-a)/(b-a))))}
 $('ledread').onclick=ledRead;$('ledm').onchange=()=>{store('smk-ledm',$('ledm').value);ledSig='';if(ledMem)drawLed()};
 $('ledlive').onclick=()=>!scene.some(Boolean)?ledSay('Le Live est vide : posez d’abord des boucles sur ses pads.'):ledSend(ledWant().map((c,i)=>[i,c]));
 $('ledall').onclick=()=>{const c=$('ledg').querySelector('input').value;ledSend(Array.from({length:16},(_,i)=>[i,c]))};
-const ledOld=()=>ledDo(io=>ledWrite(io,(load('smk-led0',{})[ledBase[+$('ledm').value]]||[]).map((v,i)=>[i,v])));
+const ledOld=()=>ledDo(async io=>{const o=load('smk-led0',{});for(let m=0;m<ledBase.length;m++)await ledWrite(io,(o[ledBase[m]]||[]).map((v,i)=>[i,v]),m)});
 $('ledback').onclick=()=>{ledSet(false);ledOld()};
 /* Le clavier suit les couleurs du Live : envoyées dès qu'un pad change, jamais enregistrées dans sa mémoire durable. */
 const ledWant=()=>Array.from({length:16},(_,i)=>scene[i]?ledVif(COL[scene[i].col]):i%8===7?'#ffc400':'#000000'),
   ledDev=()=>current?.ready?current:access&&[...access.inputs.values()].some(x=>x.state==='connected')?access:null;
-function ledSet(v){ledAuto=v;store('smk-ledauto',v?1:0);$('ledgo').classList.toggle('sel',v);$('ledgo').setAttribute('aria-pressed',v)}
+function ledUi(){const v=!!(ledAuto&&ledSig);$('ledgo').classList.toggle('sel',v);$('ledgo').setAttribute('aria-pressed',v)}
+function ledSet(v){ledAuto=v;store('smk-ledsuit',v?1:0);if(!v){ledSig='';ledRest=[]}ledUi()}
 async function ledSync(){                     // vrai si le clavier porte bien les couleurs du Live
   const d=ledDev(),w=ledWant(),g=w.join();if(ledFor!==d){ledFor=d;ledMem=null;ledIo=null}
-  if(!ledMem&&!(await ledRead()))return false;if(!await ledSend(w.map((c,i)=>[i,c])))return false;ledSig=g;return true}
+  if(!ledMem&&!(await ledRead()))return false;if(!await ledSend(w.map((c,i)=>[i,c])))return false;
+  ledSig=g;ledRest=ledBase.map((_,m)=>m).filter(m=>m!==+$('ledm').value);ledUi();return true}   // les autres mémoires suivent ensuite : peu importe celle qui est choisie sur le clavier
+const ledFail=d=>{ledKo=d;ledSig='';ledRest=[];ledUi()};
 function ledFollow(){
-  const d=ledDev();if(ledFor&&ledFor!==d){ledFor=null;ledMem=null;ledIo=null;ledSig=''}if(!d)ledKo=null;
-  if(!ledAuto||!d||ledKo===d||ledBusy||ledT||tab!=='live'||!scene.some(Boolean)||ledWant().join()===ledSig)return;
-  ledT=setTimeout(async()=>{ledT=0;if(ledAuto&&!ledBusy&&!await ledSync()){ledKo=d;ledSig='';say('Les couleurs n’ont pas pu être envoyées au clavier. Cliquez sur « Couleurs sur le clavier » pour réessayer.')}},500)}
+  const d=ledDev();if(ledFor&&ledFor!==d){ledFor=null;ledMem=null;ledIo=null;ledSig='';ledRest=[];ledUi()}if(!d)ledKo=null;
+  if(!ledAuto||!d||ledKo===d||ledBusy||ledT||tab!=='live'||!scene.some(Boolean)||d===access&&!ledSx)return;const w=ledWant();
+  if(w.join()===ledSig){if(ledRest.length){const m=ledRest.shift();ledDo(io=>ledWrite(io,w.flatMap((c,i)=>{const v=[1,3,5].map(k=>parseInt(c.slice(k,k+2),16));return[[i,v],[i+16,v]]}),m)).then(ok=>{if(!ok)ledFail(d)})}return}
+  ledT=setTimeout(async()=>{ledT=0;if(ledAuto&&!ledBusy&&!await ledSync()){ledFail(d);say('Couleurs non envoyées au clavier : '+$('ledsay').textContent)}},500)}
 $('ledgo').onclick=async()=>{
-  if(ledBusy)return;ledKo=null;
-  if(ledAuto&&ledSig){ledSet(false);ledSig='';if(ledMem){ledTell=true;const ok=await ledOld();ledTell=false;if(ok)say('Le clavier a repris ses couleurs d’avant.')}return}
+  if(ledBusy)return say('Un instant : les couleurs sont en cours d’envoi.');ledKo=null;
+  if(ledAuto&&ledSig){ledSet(false);if(ledMem){ledTell=true;const ok=await ledOld();ledTell=false;if(ok)say('Le clavier a repris ses couleurs d’avant.')}return}
   if(!ledDev())return say('Connectez d’abord le clavier, avec « Connexion » en haut à droite.');
   if(!scene.some(Boolean))return say('Posez d’abord des boucles sur les pads.');
-  ledSig='';ledTell=true;const ok=await ledSync();ledTell=false;ledSet(ok);
-  if(ok)say('Le clavier suit les couleurs du Live. Si rien n’a changé, choisissez sa mémoire dans « Connexion », « Couleurs des pads du clavier ».')};
-ledSet(ledAuto);
+  ledSet(true);ledTell=true;const ok=await ledSync();ledTell=false;
+  if(ok)say('Couleurs envoyées : le clavier suit maintenant le Live.');else{const t=$('ledsay').textContent;ledFail(ledDev());say(t)}};
+ledUi();$('ledcopy').onclick=async()=>{const t='Studio SMK-25, '+navigator.userAgent.replace(/.*(CrOS|Android|Windows|Mac)/,'$1').slice(0,60)+String.fromCharCode(10)+(ledLog.join(String.fromCharCode(10))||'Aucun essai pour le moment.');try{await navigator.clipboard.writeText(t);ledSay('Diagnostic copié : collez-le dans la conversation.')}catch{ledSay('Copie impossible : faites une capture d’écran du diagnostic.')}};
 $('ledsave').onclick=()=>ledDo(async io=>{ledSay('Enregistrement dans le clavier…');await ledPut(io,0,[]);ledSay('Enregistré. Éteignez puis rallumez le clavier pour vérifier.')});
 fillKits('0');setPanel(panel);setView(view);choose(BANK.Pianos[0]);drawPads();drawProjects();drawLayers();
 {const a=load('smk-auto',null);if(a)try{unpack(a);clean=!a.dirty;if(layers.length)say('Votre dernier travail a été retrouvé.')}catch{}}
