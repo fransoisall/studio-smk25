@@ -70,7 +70,7 @@ body.scene main{max-width:1440px}
 #d-live.flash>.row:first-child{display:flex}#d-live.flash>.row:first-child>*:not(#lname){display:none}#lknobs [hidden],#fknobs [hidden]{display:none}.cache{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .tiroir{display:none;margin:4px -5px 0;padding:5px;max-height:52vh;overflow:auto}.tiroir.vu{display:block}
 .knobs{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:5px;margin-top:8px}.knobs.huit{grid-template-columns:repeat(8,minmax(0,1fr))}
-#potg{display:grid;grid-template-columns:86px repeat(8,minmax(0,1fr));gap:6px;margin:8px 0 10px;align-items:center}#potg select{width:100%;min-width:0;padding-left:8px;padding-right:20px;font-size:14px}#potg .pn{text-align:center;border-radius:9px;padding:3px 0}#p8k.knobs.huit{grid-template-columns:repeat(8,minmax(0,1fr))}#ledg{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:10px 0}#ledg label{display:grid;gap:3px;justify-items:center;font-weight:700;font-size:14px}#ledg input{width:100%;height:44px;padding:3px;border-radius:10px;border:2px solid #6b9a97;background:var(--bg);cursor:pointer}#potg .pn small{display:block;font-size:11px;font-weight:400;opacity:.75}#potg .pn.vif{animation:vif 1.2s}@keyframes vif{0%,60%{background:var(--sun);color:#10201f}}#potti{margin:0}#d-pots .pl{min-width:176px;font-weight:600}#d-pots .learn{border:2px dashed var(--sun)}#d-pots details{margin-top:8px}#d-pots summary{padding:8px 0}#dock #d-pots .row{margin-top:8px}@media(max-width:900px){#potg select{appearance:none;background-image:none;padding:0 4px;font-size:13px;text-align:center;text-align-last:center}#potg{grid-template-columns:repeat(4,minmax(0,1fr))}#potg>span,#potg .pn{display:none}#potg button{grid-column:1/-1}}
+#potg{display:grid;grid-template-columns:86px repeat(8,minmax(0,1fr));gap:6px;margin:8px 0 10px;align-items:center}#potg select{width:100%;min-width:0;padding-left:8px;padding-right:20px;font-size:14px}#potg .pn{text-align:center;border-radius:9px;padding:3px 0}#p8k.knobs.huit{grid-template-columns:repeat(8,minmax(0,1fr))}#ledg{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:10px 0}#ledg label{display:grid;gap:3px;justify-items:center;font-weight:700;font-size:14px}#ledg input{width:100%;height:44px;padding:3px;border-radius:10px;border:2px solid #6b9a97;background:var(--bg);cursor:pointer}#drvl:empty{display:none}#drvl{max-height:112px;overflow:auto}#potg .pn small{display:block;font-size:11px;font-weight:400;opacity:.75}#potg .pn.vif{animation:vif 1.2s}@keyframes vif{0%,60%{background:var(--sun);color:#10201f}}#potti{margin:0}#d-pots .pl{min-width:176px;font-weight:600}#d-pots .learn{border:2px dashed var(--sun)}#d-pots details{margin-top:8px}#d-pots summary{padding:8px 0}#dock #d-pots .row{margin-top:8px}@media(max-width:900px){#potg select{appearance:none;background-image:none;padding:0 4px;font-size:13px;text-align:center;text-align-last:center}#potg{grid-template-columns:repeat(4,minmax(0,1fr))}#potg>span,#potg .pn{display:none}#potg button{grid-column:1/-1}}
 #d-pot8.flash>#p8t{display:block;font-size:14px;color:var(--soft)}
 #dock h3{font-size:15px;margin:10px 0 0}#dock p.tip{margin:6px 0 0;font-size:14px;color:var(--soft);max-width:75em}
 #pads .cur,#pads button.cur:nth-child(n){border-color:var(--sun)}
@@ -145,7 +145,7 @@ details{margin-top:14px}summary{cursor:pointer;min-height:44px;padding-top:9px}
 <svg id="hdisc" viewBox="0 0 400 400" aria-hidden="true"></svg>
 <h1>Mon studio SMK-25</h1>
 <div class="big"><button id="hnew"><b>Nouveau projet</b><span>Partir d'une page blanche</span></button><button id="hgo"><b>Reprendre</b><span id="hgot"></span></button></div>
-<div class="row" id="hsmall"><button id="hble">Connecter le clavier en Bluetooth</button><button id="husb">En USB</button><button id="hfile">Ouvrir un fichier</button></div>
+<div class="row" id="hsmall"><button id="hble">Connecter le clavier en Bluetooth</button><button id="husb">En USB</button><button id="hfile">Ouvrir un fichier</button><button id="hdrv">Relier mon Google Drive</button></div>
 <p id="hsay" role="status"></p>
 <h2>Projets récents</h2>
 <div id="hlist"></div>
@@ -175,7 +175,8 @@ details{margin-top:14px}summary{cursor:pointer;min-height:44px;padding-top:9px}
 <div class="tiroir" id="d-projet">
 <div class="row"><input type="text" id="pname" maxlength="40" placeholder="Nom du projet" aria-label="Nom du projet"><button class="main" id="psave">Enregistrer le projet</button><button id="pnew">Nouveau projet</button></div>
 <div class="row"><select id="plist" aria-label="Projets enregistrés"></select><button id="popen">Ouvrir</button><button id="pdel">Supprimer</button></div>
-<div class="row"><button id="pexp">Sauvegarder en fichier</button><button id="pimp">Ouvrir un fichier</button><input type="file" id="pfile" accept=".json,application/json" hidden></div></div>
+<div class="row"><button id="pexp">Sauvegarder en fichier</button><button id="pimp">Ouvrir un fichier</button><input type="file" id="pfile" accept=".json,application/json" hidden></div>
+<div class="row" id="drvr"><button id="drvgo">Relier mon Google Drive</button><button id="drvoff" hidden>Ne plus relier</button><span class="tip" id="drvsay" role="status"></span></div><div class="row" id="drvl"></div></div>
 <div class="tiroir" id="d-sets">
 <div class="row"><button class="main" id="setzip">Ouvrir un pack (.zip)</button><input type="file" id="zfile" multiple accept=".zip,.koala,application/zip" hidden><input type="text" id="setname" maxlength="40" placeholder="Nom du set" aria-label="Nom du set"><button id="setsave">Enregistrer ces pads</button><button id="setback">Revenir aux pads d’avant</button><button id="setempty">Vider les 16 pads</button></div>
 <p class="seth">Boucles toutes prêtes : un pad lance la boucle, le même pad l’arrête</p><div id="setloops"></div><p class="seth">Mes sets et mes packs</p><div id="setlist"></div><details id="kitsh"><summary>Batteries, un son par pad</summary><div id="setkits"></div></details></div>
@@ -266,6 +267,7 @@ details{margin-top:14px}summary{cursor:pointer;min-height:44px;padding-top:9px}
 <li>Votre travail en cours est gardé automatiquement dans ce navigateur. Pour une copie sûre, utilisez « Sauvegarder en fichier ».</li>
 <li>Sur le Chromebook : barre d'espace pour lecture ou pause, touche R pour enregistrer.</li>
 <li>Couleurs des pads du clavier : « Connexion », puis « Couleurs des pads du clavier ». Lisez d’abord les couleurs, puis touchez celle à changer. « Remettre les couleurs d’avant » revient à celles de la première lecture.</li>
+<li>Google Drive (Chromebook) : « Projet », puis « Relier mon Google Drive ». Choisissez un dossier de « Mon Drive ». Les projets, instruments, favoris, batteries, sets et sons utilisés y sont copiés à chaque enregistrement. Les fichiers .zip, .wav ou .syx déposés dans son dossier « Sons » apparaissent dans ce même menu. Supprimer un projet ici ne l’efface pas du Drive.</li>
 <li>Pas de connexion : coupez le Bluetooth de l'iPhone et vérifiez que le voyant du clavier clignote.</li>
 <li>Délai entre la touche et le son : dans « Connexion », « Son » sur « Le plus rapide », clavier branché en USB, et pas de casque ni d'enceinte Bluetooth.</li>
 <li>Craquements : dans « Connexion », le réglage « Son » reste toujours sur votre choix. Si ça craque, coupez quelques boucles, ou essayez « Réactif ».</li>
@@ -281,7 +283,7 @@ const $=i=>document.getElementById(i);
 const say=t=>{$('status').textContent=t;$('hsay').textContent=t};
 const atHome=()=>document.body.classList.contains('accueil');
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
-const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));store.on?.(k);return true}catch{return false}};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /* ---------- Réglages : 16 potentiomètres, valeurs de 0 à 100 ---------- */
@@ -709,6 +711,7 @@ function syxVoices(u){                        // banque de 32 voix ou voix seule
   if(u.length===4096)bank(0);
   for(let i=0;i<u.length-5;i++)if(u[i]===0xf0&&u[i+1]===0x43&&u[i+2]<0x10){if(u[i+3]===9&&u.length>=i+6+4096){bank(i+6);i+=4101}else if(u[i+3]===0&&u.length>=i+6+155){out.push(Array.from(u.slice(i+6,i+161),x=>x&127));i+=160}}
   return out}
+const fmName=x=>{const n=x.replace(/\.[^.]+$/,'').replace(/^FM-?1[_ -]+/i,'').replace(/[_ ]+/g,' ').trim().slice(0,24)||'Banque';return n[0].toUpperCase()+n.slice(1)};
 async function fmImport(fs){
   const bad=[];let nb=0,last='';const got=[];say('Lecture des sons FM…');
   for(const f of fs){
@@ -717,7 +720,7 @@ async function fmImport(fs){
     for(const d of vs){const id=d.slice(0,145).join();if(seen.has(id))continue;seen.add(id);let n=String.fromCharCode(...d.slice(145,155)).replace(/[^ -~]/g,' ').replace(/ +/g,' ').trim()||'Sans nom';if(/^INIT VOICE/i.test(n))continue;const m=fmMeasure(d);if(!m.ok)continue;
       const n0=n;for(let i=2;names.has(n);i++)n=`${n0} ${i}`;names.add(n);v.push([n,btoa(String.fromCharCode(...d)),Math.round(m.dg*100)/100,m.rel,m.dd]);if(v.length%8===0)await new Promise(r=>setTimeout(r))}
     if(!v.length){bad.push(f.name);continue}
-    let n=f.name.replace(/\.[^.]+$/,'').replace(/^FM-?1[_ -]+/i,'').replace(/[_ ]+/g,' ').trim().slice(0,24)||'Banque';n=n[0].toUpperCase()+n.slice(1);const n0=n;for(let i=2;BANK[fmKey(n)];i++)n=`${n0} ${i}`;
+    let n=fmName(f.name);const n0=n;for(let i=2;BANK[fmKey(n)];i++)n=`${n0} ${i}`;
     fmBanks.push({n,v});if(!store('smk-fm',fmBanks)){fmBanks.pop();bad.push(f.name+' (mémoire du navigateur pleine)');break}
     BANK[fmKey(n)]=v.map(fmSound);nb+=v.length;last=fmKey(n);got.push(last)}
   if(last){cat=last;drawSounds();seeSounds()}
@@ -737,6 +740,7 @@ const TYPES={'Pianos':[1,'M3 5h18v14H3zM9 5v8M15 5v8M9 13v6M15 13v6'],'Orgues':[
  'Vents':[1,'M3 10v4h4l12 5V5L7 10zM22 10v4'],'Cloches':[7,'M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4M12 3v2'],'Voix':[2,'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3'],'Effets':[0,'M12 3l2.200 6.300L21 11l-6.800 1.700L12 19l-2.200-6.300L3 11l6.800-1.700z'],'Mes sons':[2,'M12 20S4 15 4 9a4 4 0 0 1 8-1.500A4 4 0 0 1 20 9c0 6-8 11-8 11z']};
 const STAR='M12 3l2.700 5.800 6.300.800-4.600 4.300 1.200 6.300L12 17l-5.600 3.200 1.200-6.300L3 9.600l6.300-.800z';
 const FMI=Object.fromEntries(FMB.map(b=>[fmKey(b.n),b.i]));
+for(const b of fmBanks)if(TYPES[b.i])FMI[fmKey(b.n)]=b.i;
 const typ=c=>TYPES[c]||TYPES[FMI[c]]||(isFm(c)?[6,'M2 12c1.500-7 3-7 4.500 0s2.500 7 3.500 0 1.500-7 2.500 0 1.500 7 2.500 0 2-7 3.500 0 2.500 7 3.500 0']:null);
 const tcol=c=>isPack(c)?COL[(packs.indexOf(packOf(c))+1)%8]:COL[typ(c)?.[0]??1],ico=c=>`<span class="ico" style="--c:${tcol(c)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${isPack(c)?STAR:typ(c)?.[1]||TYPES['Effets'][1]}"/></svg></span>`;
 const shapes=new Map();
@@ -2227,7 +2231,68 @@ $('ledsave').onclick=()=>ledDo(async io=>{ledSay('Enregistrement dans le clavier
 fillKits('0');setPanel(panel);setView(view);choose(BANK.Pianos[0]);drawPads();drawProjects();drawLayers();
 {const a=load('smk-auto',null);if(a)try{unpack(a);clean=!a.dirty;if(layers.length)say('Votre dernier travail a été retrouvé.')}catch{}}
 touch.on=true;if(location.hash==='#studio')goStudio();drawHome();frame();
-window._t={ledPk,led7,led8,ledFind,mic,micLoad,micPitch,micBuf,get mine(){return mine},resOf,get spare(){return spare},openLoops,loopList,stretch,strs,loopFiles,unzip,readPack,kitFile,putScene,pxDef,get bpmNow(){return bpmNow},setKit,get mykits(){return mykits},get kitv(){return kitv},openKit,kitList,openPacks,sortPack,get sets(){return sets},get setName(){return setName},pads8(k){lmap={};for(const t in pot)pot[t].sw=pot[t].back='';[36,37,42,46,39,41,47,49].forEach((n,i)=>lmap['n10:'+n]=i);},param:setParam,fmImport,fmc,fmw,setPanel,pick(n){for(const c in BANK){const o=BANK[c].find(x=>x.n===n);if(o){cat=c;choose(o);return n}}},step(d){nudge(d)},get fxHold(){return !!potHold},get fxKey(){return pot[tab].back},FX,fxv,setFx,fxs,chains,get lp(){return lp},smps,addSmp,act,get scene(){return scene},get tab(){return tab},beatNow:()=>beat(ac.currentTime),drones,open,get strips(){return[mod,bend]},setLat,frozenOk,get bus(){return bus},get job(){return job},get pads(){return pads},downs,voices2:voices,tails,midi,voices,setup,voice,release,drum,BANK,KITS,get live(){return live},get phys(){return phys},get pot(){return pot},rowNo,get layers(){return layers},unpack,pack,loopV,get ac(){return ac},set ac(x){ac=x}};
+/* ---------- Dossier Google Drive ----------
+   Sur un Chromebook, Drive est un dossier comme un autre : la page y lit et y écrit après accord, sans compte ni mot de passe.
+   Projets/ : un fichier par projet. Memoire/ : les sons utilisés et les réglages. Sons/ : ce que l'on dépose soi-même. */
+let drv=null,drvOn=false,drvHave=new Set(),drvLast=new Map(),drvT=0,drvQ=Promise.resolve(),drvMute=false,drvNames=new Set(Object.keys(projects));
+const DRK=new Set(['smk-projets','smk-mine','smk-packs','smk-batteries','smk-sets','smk-fm','smk-pots-cfg','smk-pots8']),
+  drvDb=async f=>{const o=indexedDB.open('smk-drive',1);o.onupgradeneeded=()=>o.result.createObjectStore('d');const db=await req(o);try{return await req(f(db.transaction('d','readwrite').objectStore('d')))}finally{db.close()}},
+  drvSay=t=>{$('drvsay').textContent=t},drvFile=n=>n.replace(/[^\p{L}\p{N} ._()-]/gu,'-').replace(/^[. ]+/,'').slice(0,80)||'Projet',
+  drvIds=o=>new Set([...JSON.stringify(o).matchAll(/"(?:smp|soft|mic)":"([0-9a-z]{8,40})"/g)].map(m=>m[1])),drvDir=n=>drv.getDirectoryHandle(n,{create:true});
+async function drvList(d){const r=[];for await(const h of d.values())if(h.kind==='file'&&!/^[.]|crswap$/.test(h.name))r.push(h);return r}
+async function drvPut(d,n,data){const w=await(await d.getFileHandle(n,{create:true})).createWritable();try{await w.write(data);await w.close()}catch(e){try{await w.abort()}catch{}throw e}}
+async function drvText(d,k,n,t){if(drvLast.get(k)===t)return;await drvPut(d,n,t);drvLast.set(k,t)}
+const drvPots=()=>Object.fromEntries(['smk-pots-cfg','smk-pots8','smk-pots-v'].map(k=>[k,load(k,null)])),
+  drvAll=()=>({smk:'reglages',mine,packs,kits:mykits,sets,fm:[...FMB,...fmBanks],pots:load('smk-pots-cfg',null)?drvPots():null});
+async function drvSons(o,noms){               // copie dans Memoire/ les sons cités, une seule fois chacun
+  const m=await drvDir('Memoire');for(const id of drvIds(o)){const i=smps.get(id);if(!i)continue;noms[id]=[i.name,i.src||0];if(drvHave.has(id))continue;const b=await smpData(i);if(b){await drvPut(m,id+'.son',b);drvHave.add(id)}}}
+async function drvGet(o,noms){                // et les reprend de là
+  const m=await drvDir('Memoire');for(const id of drvIds(o))if(!smps.has(id)&&drvHave.has(id))try{const f=await(await m.getFileHandle(id+'.son')).getFile(),i=await addSmp(await f.arrayBuffer(),String(noms?.[id]?.[0]||'Son'),noms?.[id]?.[1]||undefined);if(i.dur>1.5&&!i.data)i.buf=null}catch{}}
+async function drvIn(){
+  let nb=0;const sup=load('smk-drive-sup',{}),js=async h=>{try{return JSON.parse(await(await h.getFile()).text())}catch{return null}},arr=x=>Array.isArray(x)?x:[];
+  drvHave=new Set((await drvList(await drvDir('Memoire'))).filter(h=>h.name.endsWith('.son')).map(h=>h.name.slice(0,-4)));
+  const all=await drv.getDirectoryHandle('Memoire').then(d=>d.getFileHandle('reglages.json')).then(js).catch(()=>null);
+  if(all?.smk==='reglages'){
+    await drvGet([all.mine,all.kits,all.sets],all.noms);
+    const add=(l,k,f=x=>x)=>[...l,...arr(k).filter(x=>typeof x?.n==='string'&&!l.some(y=>y.n===x.n)).map(f)];
+    mine=add(mine,all.mine,cleanPatch);mykits=add(mykits,arr(all.kits).filter(m=>Array.isArray(m?.p)),m=>({...m,p:m.p.map((x,i)=>cleanPad(x,i%8))}));sets=add(sets,arr(all.sets).filter(x=>Array.isArray(x?.scene)&&Array.isArray(x.layers)));
+    for(const p of arr(all.packs)){if(typeof p?.n!=='string'||!Array.isArray(p.s))continue;const s=p.s.filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&typeof x[1]==='string'),o=packs.find(y=>y.n===p.n);if(o)o.s.push(...s.filter(x=>!o.s.some(y=>y[0]===x[0]&&y[1]===x[1])));else packs.push({n:p.n.slice(0,24),s})}
+    for(const b of arr(all.fm)){if(typeof b?.n!=='string'||!Array.isArray(b.v)||BANK[fmKey(b.n)])continue;const v=b.v.filter(v=>typeof v?.[1]==='string'&&v[1].length===208);if(!v.length)continue;const q={n:b.n.slice(0,40),v,...(TYPES[b.i]?{i:b.i}:{})};fmBanks.push(q);BANK[fmKey(q.n)]=v.map(fmSound);if(q.i)FMI[fmKey(q.n)]=q.i}
+    const ok=[['smk-mine',mine],['smk-batteries',mykits],['smk-sets',sets],['smk-packs',packs],['smk-fm',fmBanks]].map(([k,v])=>store(k,v)).every(Boolean);if(!ok)say('Mémoire du navigateur pleine : certains réglages du Drive ne seront pas gardés ici.');
+    if(all.pots?.['smk-pots-cfg']&&!load('smk-pots-cfg',null)){for(const k in all.pots)if(/^smk-pots(-cfg|8|-v)$/.test(k)&&all.pots[k]!=null)store(k,all.pots[k]);say('Vos réglages de potentiomètres sont revenus. Rechargez la page pour les utiliser.')}}
+  for(const h of await drvList(await drvDir('Projets'))){
+    if(!/[.]json$/i.test(h.name))continue;const d=await js(h);if(d?.smk!==1)continue;
+    const n=String(d.cle||d.name||h.name.slice(0,-5)).slice(0,60),at=num(d.at,0,1e15,(await h.getFile()).lastModified);if((projects[n]?.at||0)>=at||(sup[n]||0)>=at)continue;
+    try{reader(d)}catch{continue}await drvGet(d,d.noms);for(const x of arr(d.sons))try{await addSmp(Uint8Array.from(atob(x.data),c=>c.charCodeAt(0)).buffer,String(x.name||'Son'))}catch{}
+    const{cle,noms,sons,...p}=d,old=projects;projects={...projects,[n]:{...p,at}};if(!store('smk-projets',projects)){projects=old;say('Mémoire du navigateur pleine : certains projets du Drive ne sont pas repris.');break}nb++}
+  const box=[...await drvList(drv),...await drvList(await drvDir('Sons'))],syx=[];
+  for(const h of box)if(/[.]syx$/i.test(h.name)&&!BANK[fmKey(fmName(h.name))])syx.push(await h.getFile());
+  if(syx.length){const c=cat;await fmImport(syx);cat=c;drawSounds()}
+  $('drvl').replaceChildren(...box.filter(h=>/[.](zip|koala|wav|mp3|ogg|flac|m4a|aac)$/i.test(h.name)).sort((a,b)=>a.name.localeCompare(b.name,'fr')).map(h=>{const b=document.createElement('button');b.textContent=h.name;b.title='Ouvrir ce fichier du Drive';b.onclick=async()=>{try{const f=await h.getFile();if(isZip(f))await openPacks([f]);else{await importFiles([f]);$('lsrc').value='s:';drawBank()}}catch{say('Ce fichier du Drive n’est pas lisible.')}};return b}));
+  drvNames=new Set(Object.keys(projects));fillPsrc();fillSrc();fillKits(kitv);drawSets();drawBank();drawProjects();drawSounds();if(atHome())drawHome();needAll();return nb}
+async function drvOut(){
+  const P=await drvDir('Projets');
+  for(const[n,p]of Object.entries(projects)){const noms={};await drvSons(p,noms);await drvText(P,'p:'+n,drvFile(n)+'.json',JSON.stringify({...p,cle:n,noms}))}
+  const a=drvAll(),noms={};await drvSons([a.mine,a.kits,a.sets],noms);await drvText(await drvDir('Memoire'),'r','reglages.json',JSON.stringify({...a,noms}))}
+function drvUi(){const g=!drv?'Relier mon Google Drive':drvOn?'Actualiser depuis le Drive':'Rouvrir mon Google Drive';$('drvgo').textContent=$('hdrv').textContent=g;$('drvoff').hidden=!drv;$('hdrv').hidden=drvOn}
+const drvRun=(f,t)=>drvQ=drvQ.then(async()=>{if(!drv)return;try{drvSay(t);await f();drvSay(`Enregistré dans « ${drv.name} » à ${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}.`)}catch(e){console.warn(e);const no=e.name==='NotAllowedError';if(no)drvOn=false;drvUi();drvSay(no?'Le Drive attend votre accord.':'Le Drive n’a pas répondu. Vos projets restent enregistrés ici.');say(no?'Cliquez sur « Rouvrir mon Google Drive » pour reprendre la sauvegarde.':'Sauvegarde sur le Drive impossible pour le moment. Votre travail reste enregistré dans le navigateur.')}});
+const drvSync=()=>drvRun(async()=>{let nb=0;drvMute=true;try{nb=await drvIn()}finally{drvMute=false}await drvOut();drvOn=true;drvUi();say(`Google Drive relié.${nb?` ${nb} projet${nb>1?'s repris':' repris'}.`:''} Chaque enregistrement y sera copié.`)},'Lecture du Drive…');
+store.on=k=>{
+  if(!DRK.has(k))return;
+  if(k==='smk-projets'&&!drvMute){const now=new Set(Object.keys(projects)),gone=[...drvNames].filter(n=>!now.has(n));drvNames=now;if(gone.length){const sup=load('smk-drive-sup',{});for(const n of gone)sup[n]=Date.now();store('smk-drive-sup',sup)}}   // supprimé ici : ne revient pas du Drive
+  if(drvOn&&!drvMute){clearTimeout(drvT);drvT=setTimeout(()=>drvRun(drvOut,'Copie sur le Drive…'),1500)}};
+async function drvGo(){
+  if(!window.showDirectoryPicker)return say('Ce navigateur ne sait pas ouvrir un dossier. Sur le téléphone, utilisez « Sauvegarder en fichier ».');
+  try{
+    if(!drv){const h=await showDirectoryPicker({id:'studio',mode:'readwrite'});drv=h;drvLast.clear();await drvDb(s=>s.put(h,'h')).catch(()=>{})}
+    else if(await drv.requestPermission({mode:'readwrite'})!=='granted'){drvUi();return say('Accord refusé : le Drive n’est pas relié pour cette fois.')}
+    drvUi();await drvSync()
+  }catch(e){if(e.name!=='AbortError')say('Ce dossier ne peut pas être ouvert. Choisissez un dossier créé dans « Mon Drive ».')}}
+$('drvgo').onclick=$('hdrv').onclick=drvGo;
+$('drvoff').onclick=()=>sure($('drvoff'),()=>{clearTimeout(drvT);drv=null;drvOn=false;drvLast.clear();$('drvl').replaceChildren();drvDb(s=>s.delete('h')).catch(()=>{});drvUi();drvSay('');say('Drive détaché. Ses fichiers ne sont pas effacés.')});
+if(!window.showDirectoryPicker)$('drvr').hidden=$('hdrv').hidden=true;else(async()=>{try{const h=await drvDb(s=>s.get('h'));if(!h||drv)return;drv=h;drvUi();if(await h.queryPermission({mode:'readwrite'})==='granted')drvSync();else drvSay('Cliquez sur « Rouvrir » pour reprendre la sauvegarde.')}catch{}})();
+
+window._t={drvSync,get drvQ(){return drvQ},get drvOn(){return drvOn},get projects(){return projects},smpReady,ledPk,led7,led8,ledFind,mic,micLoad,micPitch,micBuf,get mine(){return mine},resOf,get spare(){return spare},openLoops,loopList,stretch,strs,loopFiles,unzip,readPack,kitFile,putScene,pxDef,get bpmNow(){return bpmNow},setKit,get mykits(){return mykits},get kitv(){return kitv},openKit,kitList,openPacks,sortPack,get sets(){return sets},get setName(){return setName},pads8(k){lmap={};for(const t in pot)pot[t].sw=pot[t].back='';[36,37,42,46,39,41,47,49].forEach((n,i)=>lmap['n10:'+n]=i);},param:setParam,fmImport,fmc,fmw,setPanel,pick(n){for(const c in BANK){const o=BANK[c].find(x=>x.n===n);if(o){cat=c;choose(o);return n}}},step(d){nudge(d)},get fxHold(){return !!potHold},get fxKey(){return pot[tab].back},FX,fxv,setFx,fxs,chains,get lp(){return lp},smps,addSmp,act,get scene(){return scene},get tab(){return tab},beatNow:()=>beat(ac.currentTime),drones,open,get strips(){return[mod,bend]},setLat,frozenOk,get bus(){return bus},get job(){return job},get pads(){return pads},downs,voices2:voices,tails,midi,voices,setup,voice,release,drum,BANK,KITS,get live(){return live},get phys(){return phys},get pot(){return pot},rowNo,get layers(){return layers},unpack,pack,loopV,get ac(){return ac},set ac(x){ac=x}};
 }
 </script>
 </body>
