@@ -70,7 +70,7 @@ body.scene main{max-width:1440px}
 #d-live.flash>.row:first-child{display:flex}#d-live.flash>.row:first-child>*:not(#lname){display:none}#lknobs [hidden],#fknobs [hidden]{display:none}.cache{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .tiroir{display:none;margin:4px -5px 0;padding:5px;max-height:52vh;overflow:auto}.tiroir.vu{display:block}
 .knobs{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:5px;margin-top:8px}.knobs.huit{grid-template-columns:repeat(8,minmax(0,1fr))}
-#potg{display:grid;grid-template-columns:86px repeat(8,minmax(0,1fr));gap:6px;margin:8px 0 10px;align-items:center}#potg select{width:100%;min-width:0;padding-left:8px;padding-right:20px;font-size:14px}#potg .pn{text-align:center;border-radius:9px;padding:3px 0}#p8k.knobs.huit{grid-template-columns:repeat(8,minmax(0,1fr))}#ledg{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:10px 0}#ledg label{display:grid;gap:3px;justify-items:center;font-weight:700;font-size:14px}#ledg input{width:100%;height:44px;padding:3px;border-radius:10px;border:2px solid #6b9a97;background:var(--bg);cursor:pointer}#potg .pn small{display:block;font-size:11px;font-weight:400;opacity:.75}#potg .pn.vif{animation:vif 1.2s}@keyframes vif{0%,60%{background:var(--sun);color:#10201f}}#potti{margin:0}#d-pots .pl{min-width:176px;font-weight:600}#d-pots .learn{border:2px dashed var(--sun)}#d-pots details{margin-top:8px}#d-pots summary{padding:8px 0}#dock #d-pots .row{margin-top:8px}@media(max-width:900px){#potg select{appearance:none;background-image:none;padding:0 4px;font-size:13px;text-align:center;text-align-last:center}#potg{grid-template-columns:repeat(4,minmax(0,1fr))}#potg>span,#potg .pn{display:none}#potg button{grid-column:1/-1}}
+#potg{display:grid;grid-template-columns:86px repeat(8,minmax(0,1fr));gap:6px;margin:8px 0 10px;align-items:center}#potg select{width:100%;min-width:0;padding-left:8px;padding-right:20px;font-size:14px}#potg .pn{text-align:center;border-radius:9px;padding:3px 0}#p8k.knobs.huit{grid-template-columns:repeat(8,minmax(0,1fr))}#salut{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:60;pointer-events:none;background:#0c1f22;border:2px solid #7ddf8a;border-radius:18px;padding:14px 18px;font-weight:700;text-align:center;box-shadow:0 12px 40px #0009;transition:opacity .35s}#salut.fin{opacity:0}#salut div{display:grid;grid-template-columns:repeat(8,30px);gap:6px;margin-top:10px}#salut i{height:30px;border-radius:7px;background:#234a4a}#salut i.c{background:#3ddc6a}#salut i.t{background:#fff}#ledg{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:10px 0}#ledg label{display:grid;gap:3px;justify-items:center;font-weight:700;font-size:14px}#ledg input{width:100%;height:44px;padding:3px;border-radius:10px;border:2px solid #6b9a97;background:var(--bg);cursor:pointer}#potg .pn small{display:block;font-size:11px;font-weight:400;opacity:.75}#potg .pn.vif{animation:vif 1.2s}@keyframes vif{0%,60%{background:var(--sun);color:#10201f}}#potti{margin:0}#d-pots .pl{min-width:176px;font-weight:600}#d-pots .learn{border:2px dashed var(--sun)}#d-pots details{margin-top:8px}#d-pots summary{padding:8px 0}#dock #d-pots .row{margin-top:8px}@media(max-width:900px){#potg select{appearance:none;background-image:none;padding:0 4px;font-size:13px;text-align:center;text-align-last:center}#potg{grid-template-columns:repeat(4,minmax(0,1fr))}#potg>span,#potg .pn{display:none}#potg button{grid-column:1/-1}}
 #d-pot8.flash>#p8t{display:block;font-size:14px;color:var(--soft)}
 #dock h3{font-size:15px;margin:10px 0 0}#dock p.tip{margin:6px 0 0;font-size:14px;color:var(--soft);max-width:75em}
 #pads .cur,#pads button.cur:nth-child(n){border-color:var(--sun)}
@@ -265,7 +265,7 @@ details{margin-top:14px}summary{cursor:pointer;min-height:44px;padding-top:9px}
 <li>« Mesures par boucle » vaut pour les boucles encore vides.</li>
 <li>Votre travail en cours est gardé automatiquement dans ce navigateur. Pour une copie sûre, utilisez « Sauvegarder en fichier ».</li>
 <li>Sur le Chromebook : barre d'espace pour lecture ou pause, touche R pour enregistrer.</li>
-<li>Couleurs des pads du clavier : « Connexion », puis « Couleurs des pads du clavier ». Lisez d’abord les couleurs, puis touchez celle à changer. « Remettre les couleurs d’avant » revient à celles de la première lecture. Dans le Live, chaque pad du clavier prend tout seul la couleur de sa boucle en Bluetooth ; en USB, cliquez une fois sur « Couleurs sur le clavier ». Quand le bouton est jaune, un clic remet les couleurs d’avant.</li>
+<li>Couleurs des pads du clavier : « Connexion », puis « Couleurs des pads du clavier ». Lisez d’abord les couleurs, puis touchez celle à changer. « Remettre les couleurs d’avant » revient à celles de la première lecture. Dans le Live, chaque pad du clavier prend tout seul la couleur de sa boucle. En USB, acceptez la demande de Chrome pour que cela marche. Quand le bouton est jaune, un clic remet les couleurs d’avant.</li>
 <li>Pas de connexion : coupez le Bluetooth de l'iPhone et vérifiez que le voyant du clavier clignote.</li>
 <li>Délai entre la touche et le son : dans « Connexion », « Son » sur « Le plus rapide », clavier branché en USB, et pas de casque ni d'enceinte Bluetooth.</li>
 <li>Craquements : dans « Connexion », le réglage « Son » reste toujours sur votre choix. Si ça craque, coupez quelques boucles, ou essayez « Réactif ».</li>
@@ -2134,7 +2134,7 @@ $('usb').onclick=async()=>{
     const hook=()=>{
       const l=[...access.inputs.values()].filter(x=>x.state==='connected');
       l.forEach(x=>x.onmidimessage=e=>midi(e.data[0],e.data[1]||0,e.data[2]||0));
-      if(l.length&&panel==='connexion')setPanel('');say(l.length?`Connecté en USB : ${l.map(x=>x.name).join(', ')}. Jouez une touche.`:'Aucun clavier USB trouvé. Branchez le câble : il sera détecté tout seul.');
+      if(l.length&&panel==='connexion')setPanel('');say(l.length?`Connecté en USB : ${l.map(x=>x.name).join(', ')}. Jouez une touche.`:'Aucun clavier USB trouvé. Branchez le câble : il sera détecté tout seul.');if(l.length)setTimeout(()=>ledHello(),0);
     };
     let names='';
     access.onstatechange=()=>{const n=[...access.inputs.values()].filter(x=>x.state==='connected').map(x=>x.id).join();if(n!==names){names=n;hook()}};
@@ -2273,10 +2273,31 @@ async function ledSync(){                     // vrai si le clavier porte bien l
   const d=ledDev(),w=ledWant(),g=w.join();if(ledFor!==d){ledFor=d;ledMem=null;ledIo=null}
   if(!ledMem&&!(await ledRead()))return false;if(!await ledSend(w.map((c,i)=>[i,c])))return false;
   ledSig=g;ledRest=ledBase.map((_,m)=>m).filter(m=>m!==+$('ledm').value);ledUi();return true}   // les autres mémoires suivent ensuite : peu importe celle qui est choisie sur le clavier
+/* Bienvenue : un serpent fait deux fois le tour des pads, à l'écran et sur le clavier branché en USB. */
+const SERP=[0,1,2,3,4,5,6,7,15,14,13,12,11,10,9,8],serpAt=(s,k)=>s-k>=0&&s-k<32?SERP[(s-k)%16]:-1,dodo=ms=>new Promise(r=>setTimeout(r,ms));
+let ledHi=false,salutN=0;
+async function salut(){
+  const me=++salutN;$('salut')?.remove();const o=document.createElement('div'),g=document.createElement('div'),l=Array.from({length:16},()=>document.createElement('i'));o.id='salut';o.setAttribute('aria-hidden','true');o.append('Clavier connecté',g);g.append(...l);document.body.append(o);
+  if(calm.matches){l.forEach(x=>x.className='c');await dodo(1600)}
+  else for(let s=0;s<36&&me===salutN;s++){l.forEach((x,i)=>x.className=serpAt(s,0)===i?'t':[1,2,3].some(k=>serpAt(s,k)===i)?'c':'');await dodo(60)}
+  o.classList.add('fin');await dodo(400);o.remove()}
+async function ledSerp(io){
+  const m=+$('ledm').value,put=async(i,c)=>{for(const j of[i,i+16])await ledPut(io,ledAt(m,j),c||ledMem.slice(ledAt(m,j),ledAt(m,j)+3))},on=new Set(),t0=performance.now();
+  try{for(let s=0;s<36&&performance.now()-t0<5000;s++){const t=performance.now(),a=serpAt(s,0),b=serpAt(s,1),z=serpAt(s,4);
+    if(z>=0){await put(z);on.delete(z)}if(a>=0){on.add(a);await put(a,[255,255,255])}if(b>=0)await put(b,[0,255,40]);await dodo(Math.max(0,60-(performance.now()-t)))}}
+  finally{try{for(const i of on)await put(i)}catch(e){ledMem=null;throw e}}}
+async function ledHello(){
+  if(ledHi)return;ledHi=true;salut();
+  try{
+    ledSx=ledSx||await navigator.requestMIDIAccess({sysex:true});for(let k=0;k<40&&ledBusy;k++)await dodo(100);
+    ledFor=access;ledMem=null;ledIo=null;ledSig='';ledKo=null;ledRest=[];ledUi();
+    if(await ledRead())await ledDo(ledSerp)
+  }catch(e){ledNote('bienvenue : '+(e.name||e));if(!ledSx)say('Clavier connecté. Ses couleurs ne changeront pas : Chrome n’a pas reçu votre accord pour ses réglages.')}
+  ledHi=false}
 const ledFail=d=>{ledKo=d;ledSig='';ledRest=[];ledUi()};
 function ledFollow(){
   const d=ledDev();if(ledFor&&ledFor!==d){ledFor=null;ledMem=null;ledIo=null;ledSig='';ledRest=[];ledUi()}if(!d)ledKo=null;
-  if(!ledAuto||!d||ledKo===d||ledBusy||ledT||tab!=='live'||!scene.some(Boolean)||d===access&&!ledSx)return;const w=ledWant();
+  if(!ledAuto||!d||ledKo===d||ledBusy||ledHi||ledT||tab!=='live'||!scene.some(Boolean)||d===access&&!ledSx)return;const w=ledWant();
   if(w.join()===ledSig){if(ledRest.length){const m=ledRest.shift();ledDo(io=>ledWrite(io,w.flatMap((c,i)=>{const v=[1,3,5].map(k=>parseInt(c.slice(k,k+2),16));return[[i,v],[i+16,v]]}),m)).then(ok=>{if(!ok)ledFail(d)})}return}
   ledT=setTimeout(async()=>{ledT=0;if(ledAuto&&!ledBusy&&!await ledSync()){ledFail(d);say('Couleurs non envoyées au clavier : '+$('ledsay').textContent)}},500)}
 $('ledgo').onclick=async()=>{
