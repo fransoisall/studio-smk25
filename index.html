@@ -171,7 +171,7 @@ details{margin-top:14px}summary{cursor:pointer;min-height:44px;padding-top:9px}
 <div class="row"><button class="main" id="ledread">Lire les couleurs du clavier</button><label>Mémoire affichée sur le clavier <select id="ledm"></select></label></div>
 <div id="ledok" hidden><div id="ledg"></div>
 <div class="row"><button id="ledlive">Mêmes couleurs que le Live</button><button id="ledall">Tous comme le pad 1</button><button id="ledback">Remettre les couleurs d’avant</button><button id="ledsave">Garder après extinction</button></div></div>
-<p class="tip" id="ledsay" role="status">Reliez le clavier, puis lisez ses couleurs. Rien n’est modifié pendant la lecture.</p><details><summary>Diagnostic, si les couleurs ne changent pas</summary><div class="row"><button id="ledcopy">Copier le diagnostic</button></div><pre id="leddiag" style="white-space:pre-wrap;font-size:13px;user-select:text"></pre></details></details></div>
+<p class="tip" id="ledsay" role="status">Reliez le clavier, puis lisez ses couleurs. Rien n’est modifié pendant la lecture.</p><details><summary>Diagnostic (couleurs et son)</summary><div class="row"><button id="ledcopy">Copier le diagnostic</button></div><pre id="leddiag" style="white-space:pre-wrap;font-size:13px;user-select:text"></pre></details></details></div>
 <div class="tiroir" id="d-projet">
 <div class="row"><input type="text" id="pname" maxlength="40" placeholder="Nom du projet" aria-label="Nom du projet"><button class="main" id="psave">Enregistrer le projet</button><button id="pnew">Nouveau projet</button></div>
 <div class="row"><select id="plist" aria-label="Projets enregistrés"></select><button id="popen">Ouvrir</button><button id="pdel">Supprimer</button></div>
@@ -473,8 +473,19 @@ const GAIN={"Piano":0.92,"Piano bastringue":1.0,"Piano électrique":0.43,"Piano 
 let ac,bus={},noise,waves={},plucks=new Map(),curves=new Map(),an;
 const keep={};let off=false;                  // off : calcul d'une boucle en arrière-plan
 const VOL=.65;                                // réserve fixe pour empiler les boucles : le volume ne bouge jamais tout seul
+function reverb(ac,I,O){                      // premiers échos, puis 8 échos croisés qui se nourrissent entre eux : une salle, pour une charge faible et constante
+  const G=(v,to)=>{const g=ac.createGain();g.gain.value=v;if(to)g.connect(to);return g},D=(t,to)=>{const d=ac.createDelay(.2);d.delayTime.value=t;if(to)d.connect(to);return d};
+  const sp=ac.createChannelSplitter(2),mg=ac.createChannelMerger(2),st=G(1,sp);st.channelCount=2;st.channelCountMode='explicit';I.connect(st);mg.connect(O);
+  const T=2.9,H=2.3,L=[.0297,.0371,.0411,.0437,.0533,.0617,.0677,.0731],S=G(-.25);
+  [0,1].forEach(c=>{
+    let x=G(1);const e=G(.8);e.connect(mg,0,c);
+    for(const[t,a]of c?[[.017,.5],[.029,-.4],[.043,.3],[.061,-.22]]:[[.014,.5],[.025,-.42],[.047,.3],[.067,-.2]]){const d=D(t),g=G(a,e);sp.connect(d,c);d.connect(g);g.connect(x)}
+    for(const t of c?[.0047,.0113,.0229]:[.0053,.0131,.0251]){const w=G(1),d=D(t),f=G(.64,w),n=G(-.64),y=G(1);x.connect(w);w.connect(d);d.connect(f);d.connect(y);w.connect(n);n.connect(y);x=y}
+    for(let i=c;i<8;i+=2){const t=L[i],d=D(t),h=ac.createBiquadFilter(),g=G(10**(-3*t/T));h.type='highshelf';h.frequency.value=2600;h.gain.value=-60*t*(1/H-1/T);
+      const q=G(i&2?-.5:.5);x.connect(q);q.connect(d);d.connect(h);h.connect(g);g.connect(d);g.connect(S);S.connect(d);const o=G(i&4?-.2:.2);h.connect(o);o.connect(mg,0,c)}
+  })}
 function setup(ctx){
-  if(!off&&keep.sr!==ctx.sampleRate){plucks.clear();fmc.clear();keep.ir=keep.noise=null;keep.sr=ctx.sampleRate}
+  if(!off&&keep.sr!==ctx.sampleRate){plucks.clear();fmc.clear();keep.noise=null;keep.sr=ctx.sampleRate}
   ac=ctx;waves={};
   const G=(v,to)=>{const g=ac.createGain();g.gain.value=v;if(to)g.connect(to);return g};
   // sortie : aucun effet sur le son tant qu'on reste sous le maximum, puis arrondi très doux
@@ -485,24 +496,19 @@ function setup(ctx){
   // aucun limiteur : le volume d'un son ne dépend jamais des autres
   const comp=ac.createBiquadFilter();comp.type='highpass';comp.frequency.value=24;comp.Q.value=-3;comp.connect(bus.master);bus.mix=comp;bus.loops=G(1,comp);bus.fxin=G(1,bus.loops);
   bus.dry=G(1.15,comp);bus.drum=G(1,bus.master);
+  // chaque effet commun n'est relié à la sortie que lorsqu'un son s'en sert : au repos, il ne coûte rien
+  const fin={cho:G(1),dly:G(1),rev:G(1)};bus.u={n:{cho:0,dly:0,rev:0},t:{},on:{},fin,comp};if(off)for(const k in fin)fin[k].connect(comp);
   // chorus stéréo
   bus.cho=ac.createBiquadFilter();bus.cho.type='highpass';bus.cho.frequency.value=140;
   for(const[p,r,b]of[[-.8,.6,.013],[.8,.83,.019]]){
     const d=ac.createDelay(.1),o=ac.createOscillator(),m=G(.0035,d.delayTime),s=ac.createStereoPanner();
-    d.delayTime.value=b;o.frequency.value=r;o.connect(m);o.start();s.pan.value=p;bus.cho.connect(d);d.connect(s);s.connect(comp);
+    d.delayTime.value=b;o.frequency.value=r;o.connect(m);o.start();s.pan.value=p;bus.cho.connect(d);d.connect(s);s.connect(fin.cho);
   }
   // écho calé sur le tempo
   bus.dly=G(1);bus.dt=ac.createDelay(2);const fb=G(.42),lp=ac.createBiquadFilter();lp.frequency.value=3500;
-  bus.dly.connect(bus.dt);bus.dt.connect(lp);lp.connect(fb);fb.connect(bus.dt);lp.connect(comp);
+  bus.dly.connect(bus.dt);bus.dt.connect(lp);lp.connect(fb);fb.connect(bus.dt);lp.connect(fin.dly);
   // réverbération
-  const cv=ac.createConvolver(),sr=ac.sampleRate,n=Math.floor(sr*2.8),ir=keep.ir||ac.createBuffer(2,n,sr),pre=Math.floor(sr*.014);
-  if(!keep.ir)for(let c=0;c<2;c++){
-    const d=ir.getChannelData(c);let l=0,h=0;
-    for(let i=pre;i<n;i++){const x=(i-pre)/(n-pre),k=.12+.72*Math.sqrt(x);l=l*k+(Math.random()*2-1)*(1-k);h+=(l-h)*.02;d[i]=(l-h)*Math.exp(-6.2*x)*Math.min(1,(i-pre)/(sr*.02))}
-    for(const[t,a]of c?[[.017,.5],[.029,-.4],[.043,.3],[.061,-.22]]:[[.014,.5],[.025,-.42],[.047,.3],[.067,-.2]])d[Math.floor(t*sr)]+=a;
-  }
-  keep.ir=ir;
-  cv.buffer=ir;bus.rev=ac.createBiquadFilter();bus.rev.type='highpass';bus.rev.frequency.value=170;bus.rev.connect(cv);cv.connect(G(1.5,comp));
+  bus.rev=ac.createBiquadFilter();bus.rev.type='highpass';bus.rev.frequency.value=170;reverb(ac,bus.rev,fin.rev);
   noise=keep.noise||ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);
   if(!keep.noise){const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;keep.noise=noise}
   volumes();tempoFx();
@@ -611,6 +617,9 @@ const F={cut:x=>40*2**(x/100*8.8),res:x=>x/100*22,att:x=>.003+(x/100)**2.4*4,dec
 const depth=p=>p.lt==='v'?(p.lfo/100)**2*300:p.lt==='f'?p.lfo*30:p.lfo/100*(p.lw==='sine'?.5:.98);
 const speed=p=>p.sy?tempo()/60*p.sy:F.rate(p.rate);
 let mod=0,bend=0;
+const REPOS={cho:1500,dly:12000,rev:5000};         // le temps de laisser finir la traîne
+function prend(k){const u=bus.u;if(off||!u)return null;u.n[k]++;clearTimeout(u.t[k]);if(!u.on[k]){u.on[k]=true;u.fin[k].connect(u.comp)}return u}
+function rend(k,u,ms=0){if(!u)return;if(ms)return void setTimeout(()=>rend(k,u),ms);if(--u.n[k]>0)return;clearTimeout(u.t[k]);u.t[k]=setTimeout(()=>{if(u.n[k]>0||!u.on[k])return;u.on[k]=false;u.fin[k].disconnect()},REPOS[k])}
 function apply(v,k,t=ac.currentTime){       // réglage en direct d'une note qui sonne
   const p=v.p,s=(a,x)=>a.setTargetAtTime(x,t,.015);
   if(k==='cut')for(const f of[v.f,v.f2])f&&s(f.frequency,Math.min(ac.sampleRate/2.2,F.cut(p.cut)*v.track));
@@ -621,7 +630,7 @@ function apply(v,k,t=ac.currentTime){       // réglage en direct d'une note qui
   else if(k==='det')v.src.forEach(o=>s(o.detune,o._c+o._d*p.det*.35+bend));
   else if(k==='drv'){v.ws.oversample=p.drv?'4x':'none';v.ws.curve=curve(p.drv)}
   else if(k==='vol')s(v.out.gain,F.vol(p.vol)*v.lvl);
-  else if(k==='cho'||k==='dly'||k==='rev')s(v[k].gain,F.send(p[k]));
+  else if(k==='cho'||k==='dly'||k==='rev'){if(!v[k]){if(!p[k]||v.gone)return;v[k]=ac.createGain();v[k].gain.value=0;v[k].connect(bus[k]);v.pan.connect(v[k]);(v.u??={})[k]=prend(k)}s(v[k].gain,F.send(p[k]))}
 }
 /* Instrument fait d'un son enregistré : la partie gardée (ms → me), adoucie aux bords ; si la note doit durer, sa fin se fond dans son milieu pour tourner sans clic. */
 const micBufs=new Map(),micWait=new Map();let micSize=0,micJobs=[],micW=null,micBusy=null;
@@ -663,7 +672,7 @@ function voice(n,vel,p,t,lvl=1,from,mv){
   const G=(x,to)=>{const g=ac.createGain();g.gain.value=x;if(to)g.connect(to);return g};
   const t0=t,fr=440*2**((n-69)/12),v={n,p,lvl:lvl*gn(p),src:[],track:2**((n-60)/12*.35)},a=F.att(p.att),d=F.dec(p.dec);
   v.out=G(F.vol(p.vol)*v.lvl);v.pan=ac.createStereoPanner();v.pan.pan.value=clamp((n-60)/75,-.4,.4);v.out.connect(v.pan);v.pan.connect(bus.dry);
-  for(const k of['cho','dly','rev'])if(!lean||p[k]>0){v[k]=G(F.send(p[k]),bus[k]);v.pan.connect(v[k])}
+  for(const k of['cho','dly','rev'])if(p[k]>0){v[k]=G(F.send(p[k]),bus[k]);v.pan.connect(v[k]);(v.u??={})[k]=prend(k)}
   v.trem=G(1,v.out);v.amp=G(0,v.trem);
   v.f=ac.createBiquadFilter();v.f.type=p.ft;
   if(p.sl){v.f2=ac.createBiquadFilter();v.f2.type=p.ft;v.f2.Q.value=p.ft==='bandpass'?.5:-2;v.f2.frequency.value=Math.min(ac.sampleRate/2.2,F.cut(p.cut)*2**((n-60)/12*.35));v.f.connect(v.f2);v.f2.connect(v.amp)}else v.f.connect(v.amp);
@@ -712,7 +721,7 @@ function release(v,t){
   for(const o of[...v.src,v.lo,v.fm,v.ns])if(o)o.stop(end);
   if(off)return;
   if(!v.loop){tails.add(v);if(tails.size>14){const x=tails.values().next().value;tails.delete(x);const n=ac.currentTime;x.out.gain.cancelScheduledValues(n);x.out.gain.setTargetAtTime(0,n,.03);for(const o of[...x.src,x.lo,x.fm,x.ns])if(o)o.stop(n+.2)}}
-  const fini=()=>{tails.delete(v);loopV.delete(v);v.pan.disconnect();v.out.disconnect();for(const k of['cho','dly','rev'])v[k]?.disconnect();v.gone=true};
+  const fini=()=>{tails.delete(v);loopV.delete(v);v.pan.disconnect();v.out.disconnect();if(v.gone)return;for(const k of['cho','dly','rev'])if(v[k]){v[k].disconnect();rend(k,v.u?.[k])}v.gone=true};
   const z=v.lo||v.src.find(o=>o.type);if(z)z.onended=fini;else setTimeout(fini,Math.max(0,end-ac.currentTime)*1000+60);
 }
 function kill(v){const t=ac.currentTime;v.out.gain.cancelScheduledValues(t);v.out.gain.setTargetAtTime(0,t,.012);release(v,t)}
@@ -1007,7 +1016,7 @@ function padOut(x){                         // volume, saturation, brillance, po
   if(x.sat){const w=ac.createWaveShaper();w.curve=curve(x.sat);w.oversample='2x';n.gain.value*=1+x.sat/40;add(w)}
   if(x.bri!==50){const f=ac.createBiquadFilter();if(x.bri<50){f.type='lowpass';f.frequency.value=250*2**(x.bri/50*6)}else{f.type='highshelf';f.frequency.value=2500;f.gain.value=(x.bri-50)*.28}add(f)}
   if(x.pan!==50){const p=ac.createStereoPanner();p.pan.value=clamp((x.pan-50)/50,-1,1);add(p)}
-  n.connect(bus.drum);const l=bus.drum.gain.value;if(x.rev)n.connect(G(F.send(x.rev)*l,bus.rev));if(x.ech)n.connect(G(F.send(x.ech)*l,bus.dly));return inp;
+  n.connect(bus.drum);const l=bus.drum.gain.value;if(x.rev){n.connect(G(F.send(x.rev)*l,bus.rev));rend('rev',prend('rev'),8000)}if(x.ech){n.connect(G(F.send(x.ech)*l,bus.dly));rend('dly',prend('dly'),8000)}return inp;
 }
 function drum(i,v,at,x=pads[i],lvl=1){
   audio();if(typeof x==='number')x=padDef(x,i);
@@ -1065,7 +1074,7 @@ let playing=false,recording=false,recFrom=0,aT=0,aB=0,sched=0,layers=[],sel=0,hi
 function tempo(){return clamp(+$('bpm').value||100,40,220)}
 let bpmNow=100;
 const beat=t=>aB+(t-aT)*bpmNow/60,time=b=>aT+(b-aB)*60/bpmNow,bars=()=>$('bars').value*4,len=()=>layers[sel]?.L||bars();
-function setTempo(){$('bpm').value=tempo();if(ac){const t=ac.currentTime;aB=beat(t);aT=t}if(tempo()!==bpmNow){calmUntil=performance.now()+1500;if(ac)layers.forEach(quiet)}const moved=tempo()!==bpmNow;bpmNow=tempo();$('lbpm').value=bpmNow;if(moved&&ac){liveRespawn();refit();fxClock()}if(ac)tempoFx()}
+function setTempo(){$('bpm').value=tempo();if(ac){const t=ac.currentTime;aB=beat(t);aT=t}if(tempo()!==bpmNow){calmUntil=performance.now()+1500;if(ac)layers.forEach(l=>{quiet(l);if(playing)l.join=!!l.frz})}const moved=tempo()!==bpmNow;bpmNow=tempo();$('lbpm').value=bpmNow;if(moved&&ac){liveRespawn();refit();fxClock()}if(ac)tempoFx()}
 $('bpm').onchange=()=>{setTempo();touch()};
 $('bars').onchange=()=>{const l=layers[sel];if(l&&!l.ev.length)l.L=bars();else if(l)say('Cette boucle garde sa longueur. La nouvelle durée servira à la prochaine.');drawLayers()};
 $('metro').onchange=$('quant').onchange=$('over').onchange=()=>touch();
@@ -1095,7 +1104,7 @@ function endCal(stop){
   say(`Retard mesuré : ${Math.round(m*1000)} ms. Vos prochains enregistrements seront corrigés.`)}
 function startLoop(count){
   audio();bpmNow=tempo();aT=ac.currentTime+.1;aB=count?-4:0;sched=aB;playing=lead=true;
-  for(const l of layers){l.from=0;for(const e of l.ev)e.born=-9}   // le temps repart de zéro : toutes les notes doivent rejouer
+  for(const l of layers){l.from=0;l.join=l.att=false;l.cv=0;for(const e of l.ev)e.born=-9}   // le temps repart de zéro : toutes les notes doivent rejouer
   navigator.wakeLock?.request('screen').then(w=>{wake?.release();wake=w}).catch(()=>{});ui()}
 function stopLoop(){if(cal)endCal(true);if(recording)stopRec();endAll();if(playing)say('Lecture arrêtée.');playing=false;if(ac)steady();if(ac)layers.forEach(quiet);loopV.forEach(kill);loopV.clear();wake?.release();wake=null;ui()}
 function stopRec(){recording=false;const none=armed;armed=false;if(none){say('Enregistrement annulé.');ui();drawLayers();return}for(const n of[...open.keys()])if(!playing||!voices.has(n))endRec(n);say(`Enregistrement terminé sur la boucle ${sel+1}.`);ui();drawLayers()}
@@ -1174,10 +1183,19 @@ function click(b){const o=ac.createOscillator(),g=ac.createGain(),t=time(b);o.fr
 let job=null;
 const frozenOk=l=>l.frz&&l.frz.bpm===bpmNow&&l.frz.dv===+$('dv').value&&l.frz.sr===ac.sampleRate;
 function outOf(l){const v=l.mute?0:(l.vol/80)**2;if(!l.g||l.g.context!==ac){l.g=ac.createGain();l.g.gain.value=v;l.g.v=v;l.g.connect(bus.loops)}else if(l.g.v!==v){l.g.v=v;l.g.gain.setTargetAtTime(v,ac.currentTime,.015)}return l.g}
-function quiet(l){for(const x of l.play||[]){const t=ac.currentTime;x.fade.gain.setTargetAtTime(0,t,.01);try{x.stop(t+.06)}catch{}}l.play=new Set()}
-function thaw(l){l.rev=(l.rev||0)+1;l.frz=null;if(ac)quiet(l)}
+function quiet(l){l.cv=0;for(const x of l.play||[]){const t=ac.currentTime;x.fade.gain.setTargetAtTime(0,t,.01);try{x.stop(t+.06)}catch{}}l.play=new Set()}
+function thaw(l){l.rev=(l.rev||0)+1;l.frz=null;l.join=false;if(ac)quiet(l)}
+/* Une boucle pas encore calculée coûte 20 à 50 fois plus. On joue donc note par note seulement ce que l'appareil peut suivre ;
+   les autres boucles attendent leur copie (une seconde environ) puis entrent en place, en rythme. */
+const POLY=6,densite=l=>l.dens?.ev===l.ev&&l.dens.n===l.ev.length?l.dens.x:(l.dens={ev:l.ev,n:l.ev.length,x:l.ev.reduce((a,e)=>a+(e.k==='n'&&e.dur!=null&&!drone(l,e)?(Math.min(e.dur,l.L)+Math.min(2,F.rel(e.p.rel))*bpmNow/60)/l.L:0),0)}).x;
+const vitesse=l=>frozenOk(l)?1:l.frz&&l.frz.sr===ac.sampleRate&&l.frz.bpm/bpmNow<2&&bpmNow/l.frz.bpm<2?bpmNow/l.frz.bpm:0;   // tempo changé : l'ancienne copie tourne au nouveau tempo en attendant la nouvelle
+const gels=new Map(),pTxt=new WeakMap(),pKey=p=>{let t=pTxt.get(p);if(!t)pTxt.set(p,t=JSON.stringify(p));return t};let gelZ=0;
+const gelKey=(l,ev)=>JSON.stringify([l.L,bpmNow,ev.some(e=>e.k==='d')?+$('dv').value:0,ac.sampleRate,semi(l)])+ev.map(e=>[e.k,e.t,e.v,e.dur,e.n??e.i,e.from??'',e.mv?JSON.stringify(e.mv):'',e.k==='d'?JSON.stringify(e.x):pKey(e.p)].join()).join(';');
+function gelMis(l,f){l.frz=f;l.from=playing?Math.ceil((sched+.02)/l.L)*l.L:0;if(l.att){l.att=false;l.join=true}}
+function gelGarde(k,f){const z=f.buf.length*8;gels.set(k,{f,z});gelZ+=z;for(const[x,y]of gels){if(gelZ<9e7||x===k)break;gels.delete(x);gelZ-=y.z}}
 async function freeze(l){
-  const L=l.L*60/bpmNow,ev=l.ev.filter(e=>e.dur!=null&&!drone(l,e)),rev=l.rev||0,bpm=bpmNow,dv=+$('dv').value,sr=ac.sampleRate;
+  const L=l.L*60/bpmNow,ev=l.ev.filter(e=>e.dur!=null&&!drone(l,e)),rev=l.rev||0,bpm=bpmNow,dv=+$('dv').value,sr=ac.sampleRate,gk=gelKey(l,ev),pret=gels.get(gk);
+  if(pret){gels.delete(gk);gels.set(gk,pret);return gelMis(l,{...pret.f,dv})}
   let end=L;for(const e of ev)end=Math.max(end,(e.t+(e.dur||0))*60/bpm+(e.k==='d'?e.x.smp?Math.min(12,smps.get(e.x.smp)?.dur||0)*2**((50-tx(l,e.x).pit)/25)+.1:.6:Math.min(4,F.rel(e.p.rel)*1.5)));
   const wet=ev.some(e=>e.k==='d'?e.x.rev||e.x.ech:e.p.rev||e.p.dly)?2.6:.4,len=Math.min(end+wet,Math.max(L+9,end+.5));
   const me=job={l},o=new OfflineAudioContext(2,Math.ceil(len*sr),sr);let theirs=[o,{},null,{},null,null];
@@ -1190,12 +1208,12 @@ async function freeze(l){
       await new Promise(r=>setTimeout(r,playing?12:0));if((l.rev||0)!==rev){job=null;return}
       slice(()=>{const t0=performance.now();while(i<ev.length&&performance.now()-t0<5){const e=ev[i++],t=e.t*60/bpm+.0005;if(e.k==='d')drum(e.i,e.v,t,tx(l,e.x),1);else release(voice(tn(l,e.n),e.v,e.p,t,1,tf(l,e.from),e.mv),t+Math.min(e.dur,l.L)*60/bpm)}})}
   }catch(e){l.noFrz=true}
-  try{const buf=await o.startRendering();if((l.rev||0)===rev&&(layers.includes(l)||scene.includes(l))&&!l.noFrz){let pk=0;for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<d.length;i+=3){const x=d[i];if(x>pk)pk=x;else if(-x>pk)pk=-x}}l.frz={buf,bpm,dv,sr,pk};l.from=playing?Math.ceil((sched+.02)/l.L)*l.L:0}}catch{l.noFrz=true}
+  try{const buf=await o.startRendering();if((l.rev||0)===rev&&(layers.includes(l)||scene.includes(l))&&!l.noFrz){let pk=0;for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<d.length;i+=3){const x=d[i];if(x>pk)pk=x;else if(-x>pk)pk=-x}}const f={buf,bpm,dv,sr,pk};gelGarde(gk,f);gelMis(l,f)}}catch{l.noFrz=true}
   if(job===me)job=null;
 }
 setInterval(()=>{                             // une boucle à la fois, jamais celle qu'on enregistre
   if(!ac||job||atHome()||calmUntil>performance.now())return;
-  const l=(tab==='live'?scene.filter(Boolean):layers).find((l,i)=>!l.noFrz&&!(recording&&i===sel)&&l.ev.some(e=>e.dur!=null)&&!l.ev.some(e=>e.dur==null)&&!frozenOk(l)&&l.L*60/bpmNow<=48);if(l)freeze(l)},300);
+  const en=new Set([...act.values()].map(a=>a.l)),l=(tab==='live'?scene.filter(Boolean).sort((a,b)=>en.has(b)-en.has(a)):[...layers]).find((l,i)=>!l.noFrz&&!(recording&&l===layers[sel])&&l.ev.some(e=>e.dur!=null&&!drone(l,e))&&!l.ev.some(e=>e.dur==null)&&!frozenOk(l)&&l.L*60/bpmNow<=48);if(l)freeze(l)},120);
 let calmUntil=0;
 function tick(){
   if(act.size)liveTick();
@@ -1207,18 +1225,22 @@ function tick(){
   const now=beat(ac.currentTime),to=beat(ac.currentTime+.2);let a=sched;if(a<now-.1)a=now;if(to<=a)return;
   for(let b=Math.ceil(a);b<to;b++)if(b<0||$('metro').checked)click(b);
   if(lead&&to>0){lead=false;                  // premier tour : la fin des notes tenues est déjà là au début
-    for(const l of layers)if(!l.mute)for(const e of l.ev)if(e.dur!=null&&holds(e)&&!whole(l,e)&&e.t+e.dur>l.L+.05&&loopV.size<22){const t=Math.max(time(0),ac.currentTime),v=voice(e.n,e.v,e.p,t,(l.vol/80)**2);v.loop=true;loopV.add(v);release(v,t+(e.t+e.dur-l.L)*60/bpmNow)}}
-  for(const l of layers){const s=(l.vol/80)**2,B=!(recording&&l===layers[sel])&&frozenOk(l)&&!l.ev.some(e=>e.dur==null)?l.from:1/0;
+    for(const l of layers)if(!l.mute&&(vitesse(l)||densite(l)<POLY))for(const e of l.ev)if(e.dur!=null&&holds(e)&&!whole(l,e)&&e.t+e.dur>l.L+.05&&loopV.size<10){const t=Math.max(time(0),ac.currentTime),v=voice(e.n,e.v,e.p,t,(l.vol/80)**2);v.loop=true;loopV.add(v);release(v,t+(e.t+e.dur-l.L)*60/bpmNow)}}
+  let libre=POLY;const vue=recording&&layers[sel];if(vue)libre-=densite(vue);
+  for(const l of layers){const s=(l.vol/80)**2,r=l!==vue&&!l.ev.some(e=>e.dur==null)?vitesse(l):0,B=r?l.from:1/0;
+    if(!r&&l!==vue&&!l.noFrz&&!l.mute&&!l.ev.some(e=>e.dur==null)){const x=densite(l);if(x>.01){if(l.att||x>libre&&libre<POLY||x>POLY*2){if(!l.att){l.att=true;l.cv=0}}else libre-=x}}
+    if(r&&l.join){l.join=false;const c=Math.floor(a/l.L)*l.L,t=Math.max(time(a),ac.currentTime+.004),x=ac.createBufferSource();x.fade=ac.createGain();x.buffer=l.frz.buf;x.playbackRate.value=r;x.connect(x.fade);x.fade.connect(outOf(l));x.fade.gain.setValueAtTime(0,t);x.fade.gain.linearRampToValueAtTime(1,t+.012);
+      x.start(t,(beat(t)-c)*60/l.frz.bpm);(l.play??=new Set()).add(x);x.onended=()=>{l.play.delete(x);x.fade.disconnect()};l.cv=c+l.L;l.from=c+l.L}
     if(B<1/0){const g=outOf(l);for(let c=Math.max(B,Math.ceil(a/l.L)*l.L);c<to;c+=l.L){
-      const x=ac.createBufferSource(),t=time(c),late=Math.max(0,ac.currentTime-t);x.fade=ac.createGain();x.buffer=l.frz.buf;x.connect(x.fade);x.fade.connect(g);x.start(Math.max(t,ac.currentTime),late);
+      const x=ac.createBufferSource(),t=time(c),late=Math.max(0,ac.currentTime-t);x.fade=ac.createGain();x.buffer=l.frz.buf;x.playbackRate.value=r;x.connect(x.fade);x.fade.connect(g);x.start(Math.max(t,ac.currentTime),late*r);l.cv=c+l.L;
       (l.play??=new Set()).add(x);x.onended=()=>{l.play.delete(x);x.fade.disconnect()}}}
     else if(l.play?.size)quiet(l);
-    if(l.mute)continue;
+    if(l.mute)continue;const tait=l.att&&!r;
     for(const e of l.ev){if(e.dur==null)continue;
       for(let o=e.t+Math.max(0,Math.ceil((a-e.t)/l.L))*l.L;o<to;o+=l.L){
-        if(o<=e.born+.001)continue;const t=Math.max(time(o),ac.currentTime);fx.push([t,l,e]);if(o>=B||drone(l,e))continue;
+        if(o<=e.born+.001)continue;const t=Math.max(time(o),ac.currentTime);fx.push([t,l,e]);if(o>=B||tait||r&&o<(l.cv||0)||drone(l,e))continue;
         if(e.k==='d')drum(e.i,e.v,t,e.x,s);
-        else{if(loopV.size>22){const x=loopV.values().next().value;loopV.delete(x);kill(x)}const v=voice(e.n,e.v,e.p,t,s,e.from,e.mv);v.loop=true;loopV.add(v);release(v,t+Math.min(e.dur,l.L)*60/bpmNow)}
+        else{if(loopV.size>16){const x=loopV.values().next().value;loopV.delete(x);kill(x)}const v=voice(e.n,e.v,e.p,t,s,e.from,e.mv);v.loop=true;loopV.add(v);release(v,t+Math.min(e.dur,l.L)*60/bpmNow)}
       }}}
   sched=to;
 }
@@ -1389,15 +1411,21 @@ let lp=0,lpDirty=true;const chains=[];
 const semi=l=>l.px?Math.round((l.px.ton-50)/50*12):0,tn=(l,n)=>clamp(n+semi(l),0,127),tf=(l,n)=>n==null?n:tn(l,n),tx=(l,x)=>{const k=semi(l);return k?{...x,pit:clamp(x.pit+k*25/12,0,100)}:x};
 function chain(i){                            // les effets du pad, réglables pendant qu'il joue
   let c=chains[i];if(c?.ac===ac)return c;const G=(v,to)=>{const g=ac.createGain();g.gain.value=v;if(to)g.connect(to);return g};
-  c=chains[i]={ac,in:G(1),post:G(1),lo:ac.createBiquadFilter(),hi:ac.createBiquadFilter(),gate:G(1),pan:ac.createStereoPanner(),ws:ac.createWaveShaper(),ech:G(0,bus.dly),rev:G(0,bus.rev)};
+  c=chains[i]={ac,in:G(1),post:G(1),lo:ac.createBiquadFilter(),hi:ac.createBiquadFilter(),gate:G(1),pan:ac.createStereoPanner(),ws:ac.createWaveShaper(),ech:G(0,bus.dly),rev:G(0,bus.rev),a:G(0),b:G(1),o:G(1,bus.fxin),plein:false};
   c.dry=G(bus.dry.gain.value,c.in);c.dr=G(bus.drum.gain.value,c.in);c.hi.type='highpass';c.lo.Q.value=c.hi.Q.value=1;
-  c.in.connect(c.ws);c.ws.connect(c.post);c.post.connect(c.lo);c.lo.connect(c.hi);c.hi.connect(c.gate);c.gate.connect(c.pan);c.pan.connect(bus.fxin);c.pan.connect(c.ech);c.pan.connect(c.rev);
+  c.ws.connect(c.post);c.post.connect(c.lo);c.lo.connect(c.hi);c.hi.connect(c.gate);c.gate.connect(c.pan);c.pan.connect(c.a);c.a.connect(c.o);c.b.connect(c.o);c.in.connect(c.b);
   setChain(i,true);return c}
+function route(c,plein,now){                   // plein : par les filtres et effets du pad ; sinon tout droit, presque sans calcul
+  if(c.plein===plein)return;c.plein=plein;const t=ac.currentTime,[x,y]=plein?[c.a,c.b]:[c.b,c.a];
+  c.in.connect(plein?c.ws:c.b);clearTimeout(c.to);if(now){x.gain.value=1;y.gain.value=0}else for(const[g,z]of[[x,1],[y,0]]){g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t+(plein?.004:0));g.gain.linearRampToValueAtTime(z,t+.018)}
+  c.to=setTimeout(()=>{try{c.in.disconnect(c.plein?c.b:c.ws)}catch{}},now?0:80)}
+function envoi(c,k,x,S){const g=c[k];const b=k==='ech'?'dly':'rev';if(x>0&&!g.mis){g.mis=true;c.o.connect(g);g.u=prend(b)}S(g.gain,F.send(x));if(!(x>0)&&g.mis){g.mis=false;rend(b,g.u);setTimeout(()=>{if(!g.mis)try{c.o.disconnect(g)}catch{}},150)}}
 function setChain(i,now){
   const c=chains[i],p=scene[i]?.px;if(!p||c?.ac!==ac)return;
   const t=ac.currentTime,S=(a,v)=>now?a.value=v:a.setTargetAtTime(v,t,.012),max=ac.sampleRate/2.2;
   S(c.lo.frequency,p.fil<47?Math.min(max,130*2**(p.fil/47*7.1)):max);S(c.hi.frequency,p.fil>53?20*2**((p.fil-53)/47*8.6):10);
-  S(c.pan.pan,Math.abs(p.pan-50)<3?0:(p.pan-50)/50);S(c.ech.gain,F.send(p.ech));S(c.rev.gain,F.send(p.rev));
+  S(c.pan.pan,Math.abs(p.pan-50)<3?0:(p.pan-50)/50);envoi(c,'ech',p.ech,S);envoi(c,'rev',p.rev,S);
+  route(c,p.fil<47||p.fil>53||p.sat>1||Math.abs(p.pan-50)>=3||p.hac>0,now);
   const q=p.sat>1?Math.round(p.sat):0;if(c.sat!==q){c.sat=q;c.ws.oversample=q?'2x':'none';c.ws.curve=q?curve(q):null;S(c.in.gain,1+q/40);S(c.post.gain,1/(1+q/25))}
   if(!p.hac&&c.cut){c.cut=false;c.gate.gain.cancelScheduledValues(t);c.gate.gain.setTargetAtTime(1,t,.005)}}
 const seg=(l,B)=>{const D=B.duration,st=l.px.deb/100*.98*D;return[st,Math.min(D,st+Math.max(.04,(D-st)*l.px.dur/100))]};
@@ -1448,7 +1476,7 @@ const FXN=[
      for(const s of[0,.5]){const g=fxG(0,W),d=fxD(.1,g),m=fxG(L,d.delayTime);d.delayTime.value=.002;I.connect(d);const a=fxC(256,x=>up?1-x:x,m),w=fxC(256,x=>Math.sin(Math.PI*x)**2,g.gain);a.per(p,s,t);w.per(p,s,t);this.src.push(a,w);k.push(g,d,m)}this.up=up}else this.src.forEach(x=>x.per(p))}}},
  (I,W)=>{const m=fxG(.6,W),d=fxD(.05),f=fxG(.84,d),x=fxG(1);I.connect(x);x.connect(m);x.connect(d);d.connect(f);d.connect(m);return{src:[],set:v=>fxT(d.delayTime,.0028+.02*v*v,.02)}},
  (I,W)=>{const g=fxG(0,W),o=ac.createOscillator(),m=fxG(1.3,g.gain);I.connect(g);o.connect(m);o.start();return{src:[o],set:v=>fxT(o.frequency,25*2**(v*7))}},
- (I,W)=>{const g=fxG(0,bus.rev);I.connect(g);return{src:[],add:1,tail:0,end:()=>fxT(g.gain,0),set:v=>fxT(g.gain,.25+1.3*v)}},
+ (I,W)=>{const g=fxG(0,bus.rev);prend('rev');I.connect(g);return{src:[],add:1,tail:0,end:()=>fxT(g.gain,0),set:v=>fxT(g.gain,.25+1.3*v)}},
  (I,W)=>{const i=fxG(1),d=fxD(3.2,W),f=fxG(0,d);I.connect(i);i.connect(d);d.connect(f);return{src:[],late:true,arm(e){const n=Math.min(3.1,fxDiv(this.v,[2,1,.5,.25,.125,.0625])),t=ac.currentTime,z=t+n;d.delayTime.cancelScheduledValues(t);d.delayTime.setValueAtTime(n,t);for(const[a,x,y]of[[i.gain,1,0],[f.gain,0,1],[e.w.gain,0,1],[e.d.gain,1,0]]){a.cancelScheduledValues(t);a.setValueAtTime(x,t);a.setValueAtTime(x,z-.002);a.linearRampToValueAtTime(y,z)}this.z=z;this.n=n},
      set(v,e){this.v=v;const n=Math.min(3.1,fxDiv(v,[2,1,.5,.25,.125,.0625]));if(!this.z||ac.currentTime<this.z&&n!==this.n)this.arm(e);else if(n!==this.n){this.n=n;d.delayTime.setValueAtTime(n,ac.currentTime)}}}},
  (I,W)=>{const g=fxG(0,W),s=fxW(x=>x,g.gain),l=fxB('lowpass',18,-3,s),a=fxW(Math.abs,l);I.connect(g);I.connect(a);return{src:[],set(v){const T=v*v*.42,q=Math.round(v*50);if(q===this.q)return;this.q=q;const c=new Float32Array(2049);for(let i=0;i<2049;i++)c[i]=clamp((i/1024-1-T)/(.01+T*.15),0,1);s.curve=c}}},
@@ -1595,9 +1623,15 @@ function liveTick(){
         x.buffer=B;x.playbackRate.value=rate;x.connect(f);f.connect(a.g);if(plein){x.loop=true;a.lx={x,f,B,rate}}x.start(t,off);a.end=t+(en-off)/rate;if(!plein)endAt(q,a.end);if(off>.01){f.gain.setValueAtTime(0,t);f.gain.linearRampToValueAtTime(1,t+.003);if(!plein){f.gain.setValueAtTime(1,Math.max(t+.004,a.end-.004));f.gain.linearRampToValueAtTime(0,Math.max(t+.005,a.end))}}   // boucle entière calée : les tours s'enchaînent sans fondu
         (a.src??=new Set()).add(x);x.onended=()=>{a.src.delete(x);x.disconnect();f.disconnect()};a.q=[...a.q.slice(-12),q];a.nt=plein?a.end:a.end+period(d)-d;a.n++}
       continue}
+    const r=vitesse(l),bloc=!r&&!l.noFrz&&l.ev.some(e=>e.dur!=null&&!drone(l,e));
+    if(r&&(a.att||a.res!=null)&&b>=a.s){       // copie prête, ou reprise au milieu d'un tour : elle entre au bon endroit
+      a.att=false;a.res=null;a.its=[];const c=a.s+Math.floor((b-a.s)/L)*L,x=ac.createBufferSource(),f=ac.createGain(),t=now+.006;if(!once||c===a.s){x.buffer=l.frz.buf;x.playbackRate.value=r;x.connect(f);f.connect(a.g);f.gain.setValueAtTime(0,t);f.gain.linearRampToValueAtTime(1,t+.012);x.start(t,Math.max(0,beat(t)-c)*60/l.frz.bpm);(a.src??=new Set()).add(x);x.onended=()=>{a.src.delete(x);x.disconnect();f.disconnect()};a.at=[c]}a.n=Math.floor((c-a.s)/L+1.0001)}
+    if(bloc&&!a.att){const x=densite(l),pris=[...act.values()].reduce((q,y)=>q+(y!==a&&!y.l.smp&&!y.att&&!vitesse(y.l)?densite(y.l):0),0);if(x+pris>POLY&&(pris>.5||x>POLY*2)&&!a.its.length){a.att=true;a.res=null}}
+    else if(!r&&a.att&&!bloc)a.att=false;
+    if(a.att)a.res=null;
     for(let c;(c=a.s+a.n*L)<to&&(!once||a.n<1);a.n++){
-      a.at=[...a.at.slice(-1),c];
-      if(frozenOk(l)){const x=ac.createBufferSource(),t=time(c),late=Math.max(0,now-t);x.buffer=l.frz.buf;x.connect(a.g);x.start(Math.max(t,now),late);(a.src??=new Set()).add(x);x.onended=()=>{a.src.delete(x);x.disconnect()}}
+      a.at=[...a.at.slice(-1),c];if(a.att)continue;
+      if(r){const x=ac.createBufferSource(),t=time(c),late=Math.max(0,now-t);x.buffer=l.frz.buf;x.playbackRate.value=r;x.connect(a.g);x.start(Math.max(t,now),late*r);(a.src??=new Set()).add(x);x.onended=()=>{a.src.delete(x);x.disconnect()}}
       else a.its.push({c,done:c-.001})}
     const ch=chain(a.i),B0=bus;bus={...bus,dry:ch.dry,drum:ch.dr};try{
     if(l.px.hac>0){for(let k=Math.max(a.hk??0,Math.ceil(b*2));k/2<to;k++){const g=ch.gate.gain,z=1-l.px.hac/100;g.setTargetAtTime(1,Math.max(now,time(k/2)),.003);g.setTargetAtTime(z,Math.max(now,time(k/2+.25)),.004);a.hk=k+1;ch.cut=true}}
@@ -1607,7 +1641,7 @@ function liveTick(){
     for(const it of a.its){                   // pas encore calculée d'avance : on joue les notes une à une
       for(const e of l.ev){const o=it.c+e.t;if(e.dur==null||o<it.done||o>=to||drone(l,e))continue;const t=Math.max(time(o),now);
         if(e.k==='d')drum(e.i,e.v,t,tx(l,e.x),v);
-        else{if(loopV.size>22){const x=loopV.values().next().value;loopV.delete(x);kill(x)}const x=voice(tn(l,e.n),e.v,e.p,t,v,tf(l,e.from),e.mv);x.loop=true;loopV.add(x);(a.vs??=[]).push(x);if(a.vs.length>40)a.vs=a.vs.filter(x=>!x.gone);release(x,t+Math.min(e.dur,L)*60/bpmNow)}}
+        else{if(loopV.size>16){const x=loopV.values().next().value;loopV.delete(x);kill(x)}const x=voice(tn(l,e.n),e.v,e.p,t,v,tf(l,e.from),e.mv);x.loop=true;loopV.add(x);(a.vs??=[]).push(x);if(a.vs.length>40)a.vs=a.vs.filter(x=>!x.gone);release(x,t+Math.min(e.dur,L)*60/bpmNow)}}
       it.done=to}
     }finally{bus=B0}
     a.its=a.its.filter(it=>it.c+L>to)}
@@ -1822,7 +1856,7 @@ addEventListener('resize',()=>{if(tab==='live'&&!atHome()){padEls.forEach(p=>p.l
 function drawRuns(){
   if(lpDirty)drawPx();if(fxDirty)drawFx();
   const b=act.size?beat(ac.currentTime-(ac.outputLatency||0)):0;
-  padEls.forEach((p,i)=>{const a=act.get(i),w=!!a&&b<a.s-.02,on=!!a&&!w;if(p.on!==on){p.on=on;p.li.classList.toggle('on',on);p.ink=on?'':p.l&&COL[p.l.col];if(p.l)drawTile(p)}if(p.w!==w){p.w=w;p.li.classList.toggle('attend',w)}
+  padEls.forEach((p,i)=>{const a=act.get(i),w=!!a&&(b<a.s-.02||!!a.att),on=!!a&&!w;if(p.on!==on){p.on=on;p.li.classList.toggle('on',on);p.ink=on?'':p.l&&COL[p.l.col];if(p.l)drawTile(p)}if(p.w!==w){p.w=w;p.li.classList.toggle('attend',w)}
     let q=0;if(on&&a.l.smp)q=Math.round(clamp((smpPos(a)||0)/(a.B?.duration||smps.get(a.l.smp)?.dur||1),0,1)*200)/2;else if(on)q=Math.round(frac(Math.max(0,b-a.s),p.l.L)*200)/2;if(p.q!==q){p.q=q;p.bar.style.width=q+'%'}})}
 
 /* ---------- Accueil ---------- */
@@ -2331,12 +2365,24 @@ $('ledgo').onclick=async()=>{
   if(!scene.some(Boolean))return say('Posez d’abord des boucles sur les pads.');
   ledSet(true);ledTell=true;const ok=await ledSync();ledTell=false;
   if(ok)say('Couleurs envoyées : le clavier suit maintenant le Live.');else{const t=$('ledsay').textContent;ledFail(ledDev());say(t)}};
-ledUi();$('ledcopy').onclick=async()=>{const t='Studio SMK-25, '+navigator.userAgent.replace(/.*(CrOS|Android|Windows|Mac)/,'$1').slice(0,60)+String.fromCharCode(10)+(ledLog.join(String.fromCharCode(10))||'Aucun essai pour le moment.');try{await navigator.clipboard.writeText(t);ledSay('Diagnostic copié : collez-le dans la conversation.')}catch{ledSay('Copie impossible : faites une capture d’écran du diagnostic.')}};
+ledUi();$('ledcopy').onclick=async()=>{const t=sonDiag()+String.fromCharCode(10)+'Studio SMK-25, '+navigator.userAgent.replace(/.*(CrOS|Android|Windows|Mac)/,'$1').slice(0,60)+String.fromCharCode(10)+(ledLog.join(String.fromCharCode(10))||'Aucun essai pour le moment.');try{await navigator.clipboard.writeText(t);ledSay('Diagnostic copié : collez-le dans la conversation.')}catch{ledSay('Copie impossible : faites une capture d’écran du diagnostic.')}};
 $('ledsave').onclick=()=>ledDo(async io=>{ledSay('Enregistrement dans le clavier…');await ledPut(io,0,[]);ledSay('Enregistré. Éteignez puis rallumez le clavier pour vérifier.')});
 fillKits('0');setPanel(panel);setView(view);choose(BANK.Pianos[0]);drawPads();drawProjects();drawLayers();
 {const a=load('smk-auto',null);if(a)try{unpack(a);clean=!a.dirty;if(layers.length)say('Votre dernier travail a été retrouvé.')}catch{}}
 touch.on=true;if(location.hash==='#studio')goStudio();drawHome();frame();
-window._t={ledWant,drumCol,padName,voice,setMod,micBufs,get micLeft(){return micJobs.length+(micBusy?1:0)},get micW(){return micW},ledPk,led7,led8,ledFind,mic,micLoad,micPitch,micBuf,get mine(){return mine},resOf,get spare(){return spare},openLoops,loopList,stretch,strs,loopFiles,unzip,readPack,kitFile,putScene,pxDef,get bpmNow(){return bpmNow},setKit,get mykits(){return mykits},get kitv(){return kitv},openKit,kitList,openPacks,sortPack,get sets(){return sets},get setName(){return setName},pads8(k){lmap={};for(const t in pot)pot[t].sw=pot[t].back='';[36,37,42,46,39,41,47,49].forEach((n,i)=>lmap['n10:'+n]=i);},param:setParam,fmImport,fmc,fmw,setPanel,pick(n){for(const c in BANK){const o=BANK[c].find(x=>x.n===n);if(o){cat=c;choose(o);return n}}},step(d){nudge(d)},get fxHold(){return !!potHold},get fxKey(){return pot[tab].back},FX,fxv,setFx,fxs,chains,get lp(){return lp},smps,addSmp,act,get scene(){return scene},get tab(){return tab},beatNow:()=>beat(ac.currentTime),drones,open,get strips(){return[mod,bend]},setLat,frozenOk,get bus(){return bus},get job(){return job},get pads(){return pads},downs,voices2:voices,tails,midi,voices,setup,voice,release,drum,BANK,KITS,get live(){return live},get phys(){return phys},get pot(){return pot},rowNo,get layers(){return layers},unpack,pack,loopV,get ac(){return ac},set ac(x){ac=x}};
+/* ---------- Coupures de son ----------
+   Quand l'appareil ne suit pas, l'horloge du son prend du retard sur celle de l'ordinateur. Compté pour le diagnostic seulement. */
+let coup={n:0,s:0,ctx:null,a:0,w:0};
+function veille(){
+  if(!ac||ac.state!=='running'||document.hidden){coup.ctx=null;return}
+  const a=ac.currentTime,w=performance.now()/1000;
+  if(coup.ctx===ac){const d=w-coup.w,p=d-(a-coup.a);if(w-coup.w0>2&&p>.035+(ac.baseLatency||0)){if(d<5){coup.n++;coup.s+=p}}else if(d<2&&d>0)return}
+  else coup.w0=w;
+  coup.ctx=ac;coup.a=a;coup.w=w}
+setInterval(veille,250);
+const sonDiag=()=>ac?`son : ${coup.n} coupure${coup.n>1?'s':''} (${coup.s.toFixed(2)} s), réglage ${$('lat').value}, réserve ${Math.round((ac.baseLatency||0)*1000)} + ${Math.round((ac.outputLatency||0)*1000)} ms, ${ac.sampleRate} Hz, ${navigator.hardwareConcurrency||'?'} cœurs, instrument ${origin?.n}`:'son : pas encore démarré';
+
+window._t={coup,veille,sonDiag,setPx,get usage(){return bus.u},get chains(){return chains},ledWant,drumCol,padName,voice,setMod,micBufs,get micLeft(){return micJobs.length+(micBusy?1:0)},get micW(){return micW},ledPk,led7,led8,ledFind,mic,micLoad,micPitch,micBuf,get mine(){return mine},resOf,get spare(){return spare},openLoops,loopList,stretch,strs,loopFiles,unzip,readPack,kitFile,putScene,pxDef,get bpmNow(){return bpmNow},setKit,get mykits(){return mykits},get kitv(){return kitv},openKit,kitList,openPacks,sortPack,get sets(){return sets},get setName(){return setName},pads8(k){lmap={};for(const t in pot)pot[t].sw=pot[t].back='';[36,37,42,46,39,41,47,49].forEach((n,i)=>lmap['n10:'+n]=i);},param:setParam,fmImport,fmc,fmw,setPanel,pick(n){for(const c in BANK){const o=BANK[c].find(x=>x.n===n);if(o){cat=c;choose(o);return n}}},step(d){nudge(d)},get fxHold(){return !!potHold},get fxKey(){return pot[tab].back},FX,fxv,setFx,fxs,chains,get lp(){return lp},smps,addSmp,act,get scene(){return scene},get tab(){return tab},beatNow:()=>beat(ac.currentTime),drones,open,get strips(){return[mod,bend]},setLat,frozenOk,get bus(){return bus},get job(){return job},get pads(){return pads},downs,voices2:voices,tails,midi,voices,setup,voice,release,drum,BANK,KITS,get live(){return live},get phys(){return phys},get pot(){return pot},rowNo,get layers(){return layers},unpack,pack,loopV,get ac(){return ac},set ac(x){ac=x}};
 }
 </script>
 </body>
