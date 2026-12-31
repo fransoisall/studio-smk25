@@ -211,7 +211,7 @@ details{margin-top:14px}summary{cursor:pointer;min-height:44px;padding-top:9px}
 <div id="potg"></div>
 <div class="row"><span class="pl">Changer de ligne</span><button id="potsw"></button><button id="potswx" class="sq" aria-label="Libérer le pad de changement de ligne">✕</button><span class="tip">Une frappe passe d’une ligne à l’autre.</span></div>
 <div class="row"><span class="pl">Effet tant qu’on tient</span><button id="potback"></button><button id="potbackx" class="sq" aria-label="Libérer le pad son normal">✕</button><span class="tip">Tenez ce pad et tournez : quand vous relâchez, le son redevient normal.</span></div>
-<details><summary>Réglages avancés</summary><div class="row"><button id="potphys"></button><button id="pot0">Remettre d’origine</button><label>Réponse <select id="resp"><option value="0">Immédiate</option><option value="1">Progressive, sans saut</option></select></label><label><input type="checkbox" id="bandes"> Utiliser les 2 bandes tactiles à gauche du clavier</label></div></details></div>
+<details><summary>Réglages avancés</summary><div class="row"><button id="potphys"></button><button id="pot0">Remettre d’origine</button><label>Réponse <select id="resp"><option value="1">Sans saut (conseillé)</option><option value="0">Position exacte du potentiomètre</option></select></label><label><input type="checkbox" id="bandes"> Utiliser les 2 bandes tactiles à gauche du clavier</label></div></details></div>
 <div class="tiroir" id="d-pot8"><b id="p8t"></b><div class="knobs huit" id="p8k"></div></div>
 </div>
 <h1 class="cache">Synthé et batterie SMK-25</h1>
@@ -252,6 +252,7 @@ details{margin-top:14px}summary{cursor:pointer;min-height:44px;padding-top:9px}
 <ul>
 <li>En haut à droite : « Projet » pour enregistrer et ouvrir vos morceaux (point jaune : pas encore enregistré), « Connexion » pour relier le clavier, régler le volume et couper le son (point vert : clavier relié).</li>
 <li>Instrument : cliquez sur le nom de l’instrument en haut à gauche, puis le type à gauche et l’instrument à droite. La liste reste ouverte pour essayer les sons au clavier. « Ajouter des sons FM (.syx) » lit les banques de sons pour Yamaha DX7 et M-VAVE FM-1 : chaque fichier devient un type de plus. Pour faire votre propre pack, touchez l’étoile ☆ des instruments qui vous plaisent : votre pack est tout en haut des types. Vous pouvez en créer plusieurs, les renommer ou les supprimer ; ils sont gardés dans ce navigateur. Pour changer d’instrument avec un potentiomètre, choisissez « Instrument » dans « Potentiomètres ».</li>
+<li>Tourner un potentiomètre part toujours de la valeur affichée, sans saut. Un léger cran retient la valeur d’origine de l’instrument, ou le milieu pour les réglages qui vont dans les deux sens (hauteur, filtre, position…).</li>
 <li>Potentiomètres : le bouton « Potentiomètres » montre seulement ceux de l’onglet ouvert, Studio ou Live performance. Il y a 2 lignes de 8 : chaque liste choisit ce que règle le potentiomètre. Un pad peut faire passer d’une ligne à l’autre. Le pad « son normal » se tient pendant que vous tournez : quand vous le relâchez, le son redevient comme avant. Ces deux pads ne jouent plus leur son dans cet onglet. Quand vous tournez un potentiomètre, la ligne en cours s’affiche 2 secondes en haut.</li>
 <li>Looper : « Enregistrer » donne 4 temps de départ, puis enregistre sur la boucle choisie. Quand la boucle reprend, chaque note jouée remplace seulement ce qui se trouvait à cet endroit ; le reste de la boucle est conservé. Une touche tenue au-delà de la fin de la boucle continue au début ; tenue pendant toute la boucle, elle sonne sans arrêt (pour l’enlever, rejouez-la brièvement en enregistrant, ou « Annuler »). Pour empiler les notes, choisissez « Ajouter ». Une autre boucle n'est créée que si vous cliquez sur « Nouvelle boucle ». Chaque note garde son instrument.</li>
 <li>Sets du Live : « Set de pads » ouvre directement un pack de sons en .zip (sans le décompresser) et le range sur les 16 pads. « Enregistrer ces pads » garde votre propre disposition, boucles et sons mélangés, pour la rouvrir dans n’importe quel projet. ⚙ sur un pad, puis « Déplacer », change un son de place.</li>
@@ -1982,7 +1983,18 @@ $('bandes').checked=load('smk-bandes',0)==1;
 $('bandes').onchange=()=>{const on=$('bandes').checked;store('smk-bandes',on?1:0);if(!on){setMod(0);setBend(0)}say(on?'Bandes tactiles activées : hauteur et vibrato.':'Bandes tactiles désactivées.')};
 function setMod(x){mod=x;if(ac)voices.forEach(v=>v.wheel.gain.setTargetAtTime(mod*60,ac.currentTime,.02))}
 function setBend(x){bend=x;voices.forEach(v=>v.src.forEach(o=>o.detune.value=o._c+o._d*v.p.det*.35+bend))}
-$('resp').value=load('smk-reponse',0)==1?1:0;$('resp').onchange=()=>store('smk-reponse',+$('resp').value);
+$('resp').value=load('smk-reponse2',1)==0?0:1;$('resp').onchange=()=>store('smk-reponse2',+$('resp').value);
+/* Le clavier envoie la position gardée dans son potentiomètre, qui n'a aucun lien avec la valeur affichée (autre ligne, autre instrument, effet relâché…).
+   On n'utilise donc que le mouvement. Un cran retient la valeur d'origine, pour la retrouver facilement. */
+const acc={};
+const nomi=k=>{const d=k.startsWith('g_')?null:/^[a-z]_/.test(k)?byK[k]?.d:origin?.[k];return d>3&&d<97?[d,d===50&&/^[a-z]_/.test(k)?3:1.6]:null};
+const notch=(r,q)=>!q?r:r<q[0]-q[1]?r*q[0]/(q[0]-q[1]):r>q[0]+q[1]?100-(100-r)*(100-q[0])/(100-q[0]-q[1]):q[0],
+  unnotch=(v,q)=>!q||Math.abs(v-q[0])<.01?v:v<q[0]?v*(q[0]-q[1])/q[0]:100-(100-v)*(100-q[0]-q[1])/(100-q[0]);
+function slide(k,d,room){                      // d : mouvement ; room : course restante du potentiomètre dans ce sens (sur 100)
+  const v=getT(k),q=nomi(k);let a=acc[k];if(!a||a.q!==q?.[0]||Math.abs(a.o-v)>.6)a=acc[k]={r:unnotch(v,q),o:v,q:q?.[0]};
+  const need=d>0?100-a.r:a.r;if(room!=null)d*=clamp(need/Math.max(room,.4),1,2);   // course trop courte : on va un peu plus vite, jamais d'un bond
+  a.r=clamp(a.r+d,0,100);a.o=clamp(notch(a.r,q),0,100);setT(k,a.o);const z=getT(k);if(Math.abs(z-a.o)<=.6)a.o=z;return d>0?100-a.r:a.r}
+const typeS={acc:0,t:0};
 function turn(c,b,prev){
   glimpse('pot8');p8Dirty=true;const fix=m=>{c.m=m;phys[c.n].m=m;store('smk-pots8',phys)};
   // un potentiomètre classique pris à tort pour un modèle sans fin se corrige tout seul
@@ -1990,9 +2002,12 @@ function turn(c,b,prev){
   if(c.m==='r1'&&b>12&&b<116||c.m==='r2'&&(b<48||b>80)||c.m==='r3'&&(b>15&&b<64||b>80))fix('a')
   if(c.k==='g_son'&&c.m==='a')return nudgeKnob(b,prev);
   if(isNav(c.k)&&c.m!=='a'){const n=c.m==='r2'?b-64:c.m==='r1'?(b<64?b:b-128):b<64?b:64-b;if(c.k==='g_son')return n?nudge(Math.sign(n)):null;return nav(c.k,navAt(c.k)+Math.sign(n))}
-  const v=getT(c.k);if(c.m==='r1')return setT(c.k,v+(b<64?b:b-128)*1.5);if(c.m==='r2')return setT(c.k,v+(b-64)*1.5);if(c.m==='r3')return setT(c.k,v+(b<64?b:64-b)*1.5);
-  if($('resp').value==='0'||isNav(c.k)||b<2||b>125||prev==null)return setT(c.k,b/1.27);
-  if(prev!==b)setT(c.k,b>prev?v+(100-v)*(b-prev)/(127-prev):v*b/prev)}
+  if(c.m!=='a')return void slide(c.k,(c.m==='r1'?(b<64?b:b-128):c.m==='r2'?b-64:b<64?b:64-b)*1.5);
+  if($('resp').value==='0'&&!isNav(c.k))return setT(c.k,notch(b/1.27,nomi(c.k)));
+  if(prev==null)return;let d=b-prev;if(Math.abs(d)>123)d-=Math.sign(d)*128;if(Math.abs(d)>40)return;if(!d){if(b===127)d=1;else if(b===0)d=-1;else return}
+  if(isNav(c.k)){const n=performance.now();if(n-typeS.t>800||Math.sign(d)!==Math.sign(typeS.acc))typeS.acc=0;typeS.t=n;typeS.acc+=d;const z=Math.trunc(typeS.acc/4);if(z){typeS.acc-=z*4;nav(c.k,navAt(c.k)+z)}return}
+  const left=slide(c.k,d/1.27,(d>0?127-prev:prev)/1.27);
+  if(prev!==b&&(b===127||b===0)&&left>4)say('Potentiomètre en butée : revenez un peu en arrière, puis continuez.')}
 function knob(id,b,prev){
   const n=phys.findIndex(p=>p.id===id);if(n<0)return false;const m=phys[n].m;
   if(tab==='live'&&panel==='live'){if(!scene[lp]){const i=scene.findIndex(Boolean);if(i>=0)target(i)}if(!scene[lp])return true;if(lpDirty)drawPx();turn({k:'l_'+LIVEQ[PADEQ[KNOBS[n][0]]](scene[lp]),m,n},b,prev);return true}   // ⚙ d'un pad ouvert : on règle ce pad
@@ -2047,11 +2062,11 @@ function midi(st,a,b){
   }else if(type===0xb0){
     const id=`c${ch}:${a}`;
     if(a>=120&&a!==122)return notesOff(ch);
+    const prev=lastRaw[id];lastRaw[id]=b;
     const isP=phys.some(p=>p.id===id);if(potAsk==='phys')return a>5?learnPhys(id,b):undefined;if(step<0&&!isP&&(potAsk?b>0&&a>19:[pot[tab].back,pot[tab].sw].some(v=>v&&(v===id||v===padId(id)))||id===fxSignal.skip)&&fxSignal(id,b>0)){if(b>0)downs.set(id,{});else downs.delete(id);return}
     if(step>=0){if(b>0&&a>19&&!isP&&!(id in ccSeen&&performance.now()-ccSeen[id]<400)||b===127&&!isP)learnHit(id);ccSeen[id]=performance.now();return}
     const cp=lmap[id]??map[id];
     if(cp!=null){if(b>0&&tab==='live'&&padRepeat(id))return;downs.delete(id);if(b>0){downs.set(id,{pad:cp,t:performance.now()});}if(b>0)hit(cp,b);else padUp(cp);return}
-    const prev=lastRaw[id];lastRaw[id]=b;
     if(knob(id,b,prev))return;
     if(a===64)return setSustain(b>=64);
     if(a===1){if($('bandes').checked)setMod(b/127);return}
@@ -2295,8 +2310,10 @@ async function ledHello(){
   }catch(e){ledNote('bienvenue : '+(e.name||e));if(!ledSx)say('Clavier connecté. Ses couleurs ne changeront pas : Chrome n’a pas reçu votre accord pour ses réglages.')}
   ledHi=false}
 const ledFail=d=>{ledKo=d;ledSig='';ledRest=[];ledUi()};
+let rawDev=null;
 function ledFollow(){
-  const d=ledDev();if(ledFor&&ledFor!==d){ledFor=null;ledMem=null;ledIo=null;ledSig='';ledRest=[];ledUi()}if(!d)ledKo=null;
+  const d=ledDev();if(d!==rawDev){rawDev=d;for(const k in lastRaw)delete lastRaw[k]}   // autre connexion : positions inconnues
+ if(ledFor&&ledFor!==d){ledFor=null;ledMem=null;ledIo=null;ledSig='';ledRest=[];ledUi()}if(!d)ledKo=null;
   if(!ledAuto||!d||ledKo===d||ledBusy||ledHi||ledT||tab!=='live'||!scene.some(Boolean)||d===access&&!ledSx)return;const w=ledWant();
   if(w.join()===ledSig){if(ledRest.length){const m=ledRest.shift();ledDo(io=>ledWrite(io,w.flatMap((c,i)=>{const v=[1,3,5].map(k=>parseInt(c.slice(k,k+2),16));return[[i,v],[i+16,v]]}),m)).then(ok=>{if(!ok)ledFail(d)})}return}
   ledT=setTimeout(async()=>{ledT=0;if(ledAuto&&!ledBusy&&!await ledSync()){ledFail(d);say('Couleurs non envoyées au clavier : '+$('ledsay').textContent)}},500)}
