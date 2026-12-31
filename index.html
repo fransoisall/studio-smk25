@@ -79,7 +79,7 @@ body.scene main{max-width:1440px}
 .kn.linked svg circle{stroke:var(--sun)}
 .kn.learn,#pads .learn{border:2px dashed var(--sun)}
 #pads{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;margin-top:10px}
-#pads button{min-height:66px;font-weight:600;touch-action:none;font-size:14px;line-height:1.15;padding:4px;overflow-wrap:anywhere}#pads button:nth-child(n+9){background:#27324a;border-color:#4b5480}
+#pads button{min-height:66px;font-weight:600;touch-action:none;font-size:14px;line-height:1.15;padding:4px;overflow-wrap:anywhere}#pads button:nth-child(n+9){background:#27324a;border-color:#4b5480}#pads button:not(.reserve):not(.on){box-shadow:inset 0 5px 0 var(--c)}
 #pads .on,#pads button.on:nth-child(n){background:var(--hot);border-color:var(--hot);color:#1b2a2c}
 #bar{height:14px;background:var(--deep);border-radius:7px;overflow:hidden;margin-top:10px}#bar i{display:block;height:100%;width:0;background:var(--sun)}
 #pname,#plist{flex:0 1 230px}
@@ -266,7 +266,7 @@ details{margin-top:14px}summary{cursor:pointer;min-height:44px;padding-top:9px}
 <li>« Mesures par boucle » vaut pour les boucles encore vides.</li>
 <li>Votre travail en cours est gardé automatiquement dans ce navigateur. Pour une copie sûre, utilisez « Sauvegarder en fichier ».</li>
 <li>Sur le Chromebook : barre d'espace pour lecture ou pause, touche R pour enregistrer.</li>
-<li>Couleurs des pads du clavier : « Connexion », puis « Couleurs des pads du clavier ». Lisez d’abord les couleurs, puis touchez celle à changer. « Remettre les couleurs d’avant » revient à celles de la première lecture. Dans le Live, chaque pad du clavier prend tout seul la couleur de sa boucle. En USB, acceptez la demande de Chrome pour que cela marche. Quand le bouton est jaune, un clic remet les couleurs d’avant.</li>
+<li>Couleurs des pads du clavier : « Connexion », puis « Couleurs des pads du clavier ». Lisez d’abord les couleurs, puis touchez celle à changer. « Remettre les couleurs d’avant » revient à celles de la première lecture. Dans le Live, chaque pad du clavier prend tout seul la couleur de sa boucle. Dans le Studio, les couleurs suivent la batterie : grosse caisse orange, caisse claire rose, clap violet, charleston turquoise, toms bleus, cymbales vert clair, le reste en vert. En USB, acceptez la demande de Chrome pour que cela marche. Quand le bouton est jaune, un clic remet les couleurs d’avant.</li>
 <li>Pas de connexion : coupez le Bluetooth de l'iPhone et vérifiez que le voyant du clavier clignote.</li>
 <li>Délai entre la touche et le son : dans « Connexion », « Son » sur « Le plus rapide », clavier branché en USB, et pas de casque ni d'enceinte Bluetooth.</li>
 <li>Craquements : dans « Connexion », le réglage « Son » reste toujours sur votre choix. Si ça craque, coupez quelques boucles, ou essayez « Réactif ».</li>
@@ -615,8 +615,8 @@ function apply(v,k,t=ac.currentTime){       // réglage en direct d'une note qui
   const p=v.p,s=(a,x)=>a.setTargetAtTime(x,t,.015);
   if(k==='cut')for(const f of[v.f,v.f2])f&&s(f.frequency,Math.min(ac.sampleRate/2.2,F.cut(p.cut)*v.track));
   else if(k==='res')s(v.f.Q,p.ft==='lowpass'||p.ft==='highpass'?F.res(p.res):.4+p.res/8);
-  else if(k==='lfo')s(v.lg.gain,depth(p));
-  else if(k==='rate')s(v.lo.frequency,speed(p));
+  else if(k==='lfo'){if(!v.lo){if(!p.lfo)return;v.lfo(0)}if(v.lg)s(v.lg.gain,depth(p))}
+  else if(k==='rate'){if(v.lo)s(v.lo.frequency,speed(p))}
   else if(k==='mix'){if(p.mix&&v.two&&!v.done)v.two();s(v.g1.gain,1-p.mix/200);s(v.g2.gain,p.mix/100)}
   else if(k==='det')v.src.forEach(o=>s(o.detune,o._c+o._d*p.det*.35+bend));
   else if(k==='drv'){v.ws.oversample=p.drv?'4x':'none';v.ws.curve=curve(p.drv)}
@@ -675,19 +675,19 @@ function voice(n,vel,p,t,lvl=1,from,mv){
   const pk=(vel/127)**1.2*(p.dx?.35:.3),e=p.env*60*(.5+vel/254);
   v.amp.gain.setValueAtTime(0,t);v.amp.gain.linearRampToValueAtTime(pk,t+a);v.amp.gain.setTargetAtTime(pk*p.sus/100,t+a,d/3);
   if(e)for(const f of[v.f,v.f2])if(f){f.detune.setValueAtTime(0,t);f.detune.linearRampToValueAtTime(e,t+a);f.detune.setTargetAtTime(e*p.sus/160,t+a,d/3.5)}
-  // modulation
-  if(!lean||p.lfo){
-  v.lo=ac.createOscillator();v.lo.type=p.lw;v.lo.frequency.value=speed(p);v.lg=G(depth(p));v.lo.connect(v.lg);
-  v.wheel=G(off?0:mod*60);v.lo.connect(v.wheel);
-  if(p.lt==='f'){v.lg.connect(v.f.detune);if(v.f2)v.lg.connect(v.f2.detune)}else if(p.lt==='t')v.lg.connect(v.trem.gain);
-  v.lo.start(t);
-  }
+  // modulation : reliée seulement quand elle sert, car elle rend chaque oscillateur 4 fois plus lourd
+  for(const f of[v.f,v.f2])if(f){f.detune.automationRate='k-rate';f.frequency.automationRate='k-rate'}
+  v.lfo=x=>{if(v.lo||v.done&&!mv)return;v.lo=ac.createOscillator();v.lo.type=p.lw;v.lo.frequency.value=speed(v.p);v.lg=G(x);v.lo.connect(v.lg);
+    if(p.lt==='f'){v.lg.connect(v.f.detune);if(v.f2)v.lg.connect(v.f2.detune)}else if(p.lt==='t')v.lg.connect(v.trem.gain);else for(const o of v.src)v.lg.connect(o.detune);
+    v.lo.start(Math.max(t0,ac.currentTime))};
+  v.roue=x=>{if(!v.wheel){if(!x)return;v.lfo(0);if(!v.lo)return;v.wheel=G(0);v.lo.connect(v.wheel);for(const o of v.src)v.wheel.connect(o.detune)}v.wheel.gain.setTargetAtTime(x*60,ac.currentTime,.02)};
+  if(p.lfo)v.lfo(depth(p));
   let fmg;
   if(p.fr){const m=ac.createOscillator();m.frequency.value=fr*p.fr;fmg=G(0);const x=fr*p.fr*p.fi*(.4+.6*vel/127);
     fmg.gain.setValueAtTime(x,t);fmg.gain.setTargetAtTime(x*.04,t,p.fd/2);m.connect(fmg);m.start(t);v.fm=m}
   const add=(o,c,dt,to)=>{
     o._c=c;o._d=dt;o.detune.value=c+dt*p.det*.35+(off?0:bend);
-    if(v.lo){v.wheel.connect(o.detune);if(p.lt==='v')v.lg.connect(o.detune)}
+    if(v.wheel)v.wheel.connect(o.detune);if(v.lo&&p.lt==='v')v.lg.connect(o.detune);
     if(from!=null&&from!==n){o.detune.setValueAtTime(o.detune.value+(from-n)*100,t);o.detune.linearRampToValueAtTime(o.detune.value,t+.07)}
     else if(p.pe){const z=o.detune.value;o.detune.setValueAtTime(z+p.pe,t);o.detune.setTargetAtTime(z,t,p.pd)}
     o.connect(to);o.start(t);v.src.push(o)};
@@ -700,6 +700,7 @@ function voice(n,vel,p,t,lvl=1,from,mv){
   else osc(p.w1,0,v.g1,p.uni);
   v.two=()=>{v.two=null;t=Math.max(t,ac.currentTime);from=null;osc(p.w2,p.semi*100,v.g2)};if(p.mix)v.two();
   if(p.nz){const o=ac.createBufferSource(),g=G(p.nz,v.ws);o.buffer=noise;o.loop=true;if(p.nd){g.gain.setValueAtTime(p.nz,t);g.gain.setTargetAtTime(0,t,p.nd)}o.connect(g);o.start(t,Math.random());v.ns=o}
+  if(mod&&!off&&!lean)v.roue(mod);
   if(mv){const q=v.p={...p};for(const[b,k,x]of mv){q[k]=x;if(k==='rate')q.sy=0;apply(v,k,t0+b*60/bpmNow)}}
   return v;
 }
@@ -710,9 +711,9 @@ function release(v,t){
   g.setTargetAtTime(0,t,r/4.5);
   for(const o of[...v.src,v.lo,v.fm,v.ns])if(o)o.stop(end);
   if(off)return;
-  if(!v.loop){tails.add(v);if(tails.size>22){const x=tails.values().next().value;tails.delete(x);const n=ac.currentTime;x.out.gain.cancelScheduledValues(n);x.out.gain.setTargetAtTime(0,n,.03);for(const o of[...x.src,x.lo,x.fm,x.ns])if(o)o.stop(n+.2)}}
+  if(!v.loop){tails.add(v);if(tails.size>14){const x=tails.values().next().value;tails.delete(x);const n=ac.currentTime;x.out.gain.cancelScheduledValues(n);x.out.gain.setTargetAtTime(0,n,.03);for(const o of[...x.src,x.lo,x.fm,x.ns])if(o)o.stop(n+.2)}}
   const fini=()=>{tails.delete(v);loopV.delete(v);v.pan.disconnect();v.out.disconnect();for(const k of['cho','dly','rev'])v[k]?.disconnect();v.gone=true};
-  if(v.p.mic)setTimeout(fini,Math.max(0,end-ac.currentTime)*1000+60);else(v.lo||v.src.find(o=>o.type)||v.src[0]).onended=fini;
+  const z=v.lo||v.src.find(o=>o.type);if(z)z.onended=fini;else setTimeout(fini,Math.max(0,end-ac.currentTime)*1000+60);
 }
 function kill(v){const t=ac.currentTime;v.out.gain.cancelScheduledValues(t);v.out.gain.setTargetAtTime(0,t,.012);release(v,t)}
 
@@ -927,7 +928,7 @@ const tails=new Set(),voices=new Map(),held=new Set(),open=new Map();let sustain
 function noteOn(n,v,again){
   audio();const t=ac.currentTime;let from;
   if(live.mono){if(voices.size)from=lastNote;for(const m of[...voices.keys()])stop(m)}
-  else{stop(n);if(voices.size>19)stop([...voices.keys()].find(k=>!held.has(k))??voices.keys().next().value)}
+  else{stop(n);if(voices.size>15)stop([...voices.keys()].find(k=>!held.has(k))??voices.keys().next().value)}
   const x=voice(n,v,live,t,1,from);x.vel=v;voices.set(n,x);lastNote=n;held.delete(n);held.add(n);light(n,true);
   record({k:'n',n,v,p:frozen(),from},n);
 }
@@ -1035,7 +1036,7 @@ let kitv='0';
 function kitInfo(){const m=mykits.find(x=>'m:'+x.n===kitv);$('kinfo').hidden=!m?.info;$('kinfot').textContent=m?.info||''}
 $('pads').innerHTML='<button></button>'.repeat(16);
 function drawPads(){
-  pdDirty=false;[...$('pads').children].forEach((b,i)=>{b.textContent=padName(pads[i]);b.classList.toggle('cur',i===pd);b.classList.toggle('reserve',!!resOf(i,'studio'))});if(tab==='studio')drawRes();
+  pdDirty=false;[...$('pads').children].forEach((b,i)=>{b.textContent=padName(pads[i]);b.classList.toggle('cur',i===pd);b.classList.toggle('reserve',!!resOf(i,'studio'));b.style.setProperty('--c',drumCol(pads[i]))});if(tab==='studio')drawRes();
   $('pname2').textContent=$('pall').checked?'Les 16 pads':`Pad ${pd+1} : ${padName(pads[pd])}`;$('psrc').value=pads[pd].smp?'s:'+pads[pd].smp:pads[pd].k+':'+pads[pd].s;PK.forEach(p=>drawKnob('p_'+p[0]))}
 function setKit(v){
   if(v==='o:'){$('kit').value=kitv;$('zfile').click();return}
@@ -1981,7 +1982,7 @@ function learnPhys(id,b){                    // les 8 potentiomètres, l'un apr�
 // les deux bandes tactiles (hauteur et vibrato) sont coupées par défaut : un simple frôlement changeait le son
 $('bandes').checked=load('smk-bandes',0)==1;
 $('bandes').onchange=()=>{const on=$('bandes').checked;store('smk-bandes',on?1:0);if(!on){setMod(0);setBend(0)}say(on?'Bandes tactiles activées : hauteur et vibrato.':'Bandes tactiles désactivées.')};
-function setMod(x){mod=x;if(ac)voices.forEach(v=>v.wheel.gain.setTargetAtTime(mod*60,ac.currentTime,.02))}
+function setMod(x){mod=x;if(ac)voices.forEach(v=>v.roue(mod))}
 function setBend(x){bend=x;voices.forEach(v=>v.src.forEach(o=>o.detune.value=o._c+o._d*v.p.det*.35+bend))}
 $('resp').value=load('smk-reponse2',1)==0?0:1;$('resp').onchange=()=>store('smk-reponse2',+$('resp').value);
 /* Le clavier envoie la position gardée dans son potentiomètre, qui n'a aucun lien avec la valeur affichée (autre ligne, autre instrument, effet relâché…).
@@ -2045,7 +2046,9 @@ let lastTxt='';const ccSeen={};
 function notesOff(ch){for(const[id,x]of[...downs])if(id.startsWith(`n${ch}:`)||id.startsWith(`c${ch}:`)){downs.delete(id);if(potHold&&(id===pot[tab].back||padId(id)===pot[tab].back))fxHeld(false);else if(x.pad!=null){if(tab==='live')padUp(x.pad)}else if(x.n!=null)noteOff(x.n)}}
 const padT={};
 function padRepeat(id){const n=performance.now(),r=downs.has(id)&&n-(padT[id]||0)<150;padT[id]=n;return r}   // pression continue envoyée pendant l'appui : ce n'est pas un nouveau coup
+let midiT=-9e9;
 function midi(st,a,b){
+  if(st<0xf0)midiT=performance.now();
   const type=st&0xf0,ch=(st&15)+1;if(st>=0xf0)return;
   const on=type===0x90&&b>0,off=type===0x80||(type===0x90&&b===0);
   const what=on||off?`note ${a}`:type===0xb0?`contrôle ${a}, valeur ${b}`:type===0xe0?'pitch':type===0xc0?`programme ${a}`:'autre';
@@ -2163,7 +2166,7 @@ function drawKeys(){
   let w=0,h='';
   for(let i=0;i<25;i++){const n=base+i,u=100/15;
     h+=BLACK.includes(n%12)?`<div class="k b" data-n="${n}" style="left:${w*u-u*.3}%;width:${u*.6}%"></div>`:`<div class="k w" data-n="${n}" style="left:${w++*u}%;width:${u}%"></div>`}
-  $('keys').innerHTML=h;held.forEach(n=>light(n,true));
+  $('keys').innerHTML=h;held.forEach(n=>$('keys').querySelector(`[data-n="${n}"]`)?.classList.add('on'));
 }
 function light(n,on){
   if(on&&(n<base||n>base+24)){base=clamp(Math.floor(n/12)*12,0,96);drawKeys();return}
@@ -2262,12 +2265,13 @@ const ledRead=()=>ledDo(async io=>{
   ledMem=d;const old=load('smk-led0',{});ledBase.forEach((b,m)=>{old[b]=old[b]||Array.from({length:32},(_,i)=>d.slice(ledAt(m,i),ledAt(m,i)+4))});store('smk-led0',old);
   const was=+load('smk-ledm',0);$('ledm').replaceChildren(...ledBase.map((_,m)=>new Option(m+1,m)));$('ledm').value=was<ledBase.length?was:0;
   drawLed();$('ledok').hidden=false;ledSay('Touchez une couleur pour la changer : le pad change aussitôt. Si rien ne bouge, vérifiez le numéro de mémoire.')});
-function drawLed(){const E=(t,p={},...k)=>{const x=Object.assign(document.createElement(t),p);x.append(...k);return x};const m=+$('ledm').value;$('ledg').replaceChildren(...Array.from({length:16},(_,i)=>{const a=ledAt(m,i),c=E('input',{type:'color',value:ledHex(ledMem.slice(a,a+3))});
+function drawLed(){if(panel!=='connexion')return;const E=(t,p={},...k)=>{const x=Object.assign(document.createElement(t),p);x.append(...k);return x};const m=+$('ledm').value;$('ledg').replaceChildren(...Array.from({length:16},(_,i)=>{const a=ledAt(m,i),c=E('input',{type:'color',value:ledHex(ledMem.slice(a,a+3))});
   c.setAttribute('aria-label','Couleur du pad '+(i+1));c.onchange=()=>ledSend([[i,c.value]]);return E('label',{},c,String(i+1))}))}
 const ledSend=l=>ledDo(io=>ledWrite(io,l.flatMap(([i,c])=>{const v=[1,3,5].map(k=>parseInt(c.slice(k,k+2),16));return[[i,v],[i+16,v]]})));   // les deux banques de 16 pads
 async function ledWrite(io,l,m=+$('ledm').value){                // [pad 0-31, [r,v,b,(niveau)]] : n'envoie que ce qui change, puis relit pour vérifier
   const done=[];ledSay('Envoi au clavier…');
-  for(const[i,v]of l){const a=ledAt(m,i),lv=v[3]??(v.some(Boolean)&&!ledMem[a+3]?255:ledMem[a+3]);
+  for(const[i,v]of l){for(let k=0;k<100&&performance.now()-midiT<350;k++)await dodo(60);   // les notes passent d'abord
+    const a=ledAt(m,i),lv=v[3]??(v.some(Boolean)&&!ledMem[a+3]?255:ledMem[a+3]);
     if(v.slice(0,3).some((x,k)=>x!==ledMem[a+k])){await ledPut(io,a,v.slice(0,3));v.slice(0,3).forEach((x,k)=>ledMem[a+k]=x);done.push(a)}
     if(lv!==ledMem[a+3]){await ledPut(io,a+3,[lv]);ledMem[a+3]=lv}}
   drawLed();if(done.length){const a=done[0],q=await ledGet(io,a,3);if(q.some((x,k)=>x!==ledMem[a+k]))throw Error('Le clavier a répondu, mais la couleur n’a pas été enregistrée.')}
@@ -2280,14 +2284,17 @@ $('ledall').onclick=()=>{const c=$('ledg').querySelector('input').value;ledSend(
 const ledOld=()=>ledDo(async io=>{const o=load('smk-led0',{});for(let m=0;m<ledBase.length;m++)await ledWrite(io,(o[ledBase[m]]||[]).map((v,i)=>[i,v]),m)});
 $('ledback').onclick=()=>{ledSet(false);ledOld()};
 /* Le clavier suit les couleurs du Live : envoyées dès qu'un pad change, jamais enregistrées dans sa mémoire durable. */
-const ledWant=()=>Array.from({length:16},(_,i)=>scene[i]?ledVif(COL[scene[i].col]):i%8===7?'#ffc400':'#000000'),
+/* Studio : une couleur par famille de batterie, la même à l'écran et sur le clavier. */
+const DCOL=[[/grosse caisse|kick|\bbd\b|\b808\b|sub|impact|explosion|timbale|caj[oó]n/i,0],[/tom\b|toms|tom[ _-]?\d/i,4],[/caisse claire|snare|\bsd\b|rim|stick|tambour\b|roulement/i,6],[/clap|claquement|snap|doigt/i,5],[/charleston|charley|hi.?hat|\bhats?\b|\bhh\b|\boh\b|\bch\b|shaker|maracas|cabasa|tambourin/i,3],[/cymbale|crash|ride|splash|china|triangle|cloche|bell/i,7]],
+  drumCol=x=>COL[(DCOL.find(([r])=>r.test(padName(x)||''))||[0,2])[1]];
+const ledWant=()=>tab!=='live'?pads.map((x,i)=>resOf(i,'studio')?'#ffc400':ledVif(drumCol(x))):Array.from({length:16},(_,i)=>scene[i]?ledVif(COL[scene[i].col]):i%8===7?'#ffc400':'#000000'),
   ledDev=()=>current?.ready?current:access&&[...access.inputs.values()].some(x=>x.state==='connected')?access:null;
 function ledUi(){const v=!!(ledAuto&&ledSig);$('ledgo').classList.toggle('sel',v);$('ledgo').setAttribute('aria-pressed',v)}
 function ledSet(v){ledAuto=v;store('smk-ledsuit',v?1:0);if(!v){ledSig='';ledRest=[]}ledUi()}
 async function ledSync(){                     // vrai si le clavier porte bien les couleurs du Live
   const d=ledDev(),w=ledWant(),g=w.join();if(ledFor!==d){ledFor=d;ledMem=null;ledIo=null}
   if(!ledMem&&!(await ledRead()))return false;if(!await ledSend(w.map((c,i)=>[i,c])))return false;
-  ledSig=g;ledRest=ledBase.map((_,m)=>m).filter(m=>m!==+$('ledm').value);ledUi();return true}   // les autres mémoires suivent ensuite : peu importe celle qui est choisie sur le clavier
+  ledSig=g;ledUi();return true}
 /* Bienvenue : un serpent fait deux fois le tour des pads, à l'écran et sur le clavier branché en USB. */
 const SERP=[0,1,2,3,4,5,6,7,15,14,13,12,11,10,9,8],serpAt=(s,k)=>s-k>=0&&s-k<32?SERP[(s-k)%16]:-1,dodo=ms=>new Promise(r=>setTimeout(r,ms));
 let ledHi=false,salutN=0;
@@ -2314,7 +2321,7 @@ let rawDev=null;
 function ledFollow(){
   const d=ledDev();if(d!==rawDev){rawDev=d;for(const k in lastRaw)delete lastRaw[k]}   // autre connexion : positions inconnues
  if(ledFor&&ledFor!==d){ledFor=null;ledMem=null;ledIo=null;ledSig='';ledRest=[];ledUi()}if(!d)ledKo=null;
-  if(!ledAuto||!d||ledKo===d||ledBusy||ledHi||ledT||tab!=='live'||!scene.some(Boolean)||d===access&&!ledSx)return;const w=ledWant();
+  if(!ledAuto||!d||ledKo===d||ledBusy||ledHi||ledT||performance.now()-midiT<600||tab==='live'&&!scene.some(Boolean)||d===access&&!ledSx)return;const w=ledWant();
   if(w.join()===ledSig){if(ledRest.length){const m=ledRest.shift();ledDo(io=>ledWrite(io,w.flatMap((c,i)=>{const v=[1,3,5].map(k=>parseInt(c.slice(k,k+2),16));return[[i,v],[i+16,v]]}),m)).then(ok=>{if(!ok)ledFail(d)})}return}
   ledT=setTimeout(async()=>{ledT=0;if(ledAuto&&!ledBusy&&!await ledSync()){ledFail(d);say('Couleurs non envoyées au clavier : '+$('ledsay').textContent)}},500)}
 $('ledgo').onclick=async()=>{
@@ -2329,7 +2336,7 @@ $('ledsave').onclick=()=>ledDo(async io=>{ledSay('Enregistrement dans le clavier
 fillKits('0');setPanel(panel);setView(view);choose(BANK.Pianos[0]);drawPads();drawProjects();drawLayers();
 {const a=load('smk-auto',null);if(a)try{unpack(a);clean=!a.dirty;if(layers.length)say('Votre dernier travail a été retrouvé.')}catch{}}
 touch.on=true;if(location.hash==='#studio')goStudio();drawHome();frame();
-window._t={micBufs,get micLeft(){return micJobs.length+(micBusy?1:0)},get micW(){return micW},ledPk,led7,led8,ledFind,mic,micLoad,micPitch,micBuf,get mine(){return mine},resOf,get spare(){return spare},openLoops,loopList,stretch,strs,loopFiles,unzip,readPack,kitFile,putScene,pxDef,get bpmNow(){return bpmNow},setKit,get mykits(){return mykits},get kitv(){return kitv},openKit,kitList,openPacks,sortPack,get sets(){return sets},get setName(){return setName},pads8(k){lmap={};for(const t in pot)pot[t].sw=pot[t].back='';[36,37,42,46,39,41,47,49].forEach((n,i)=>lmap['n10:'+n]=i);},param:setParam,fmImport,fmc,fmw,setPanel,pick(n){for(const c in BANK){const o=BANK[c].find(x=>x.n===n);if(o){cat=c;choose(o);return n}}},step(d){nudge(d)},get fxHold(){return !!potHold},get fxKey(){return pot[tab].back},FX,fxv,setFx,fxs,chains,get lp(){return lp},smps,addSmp,act,get scene(){return scene},get tab(){return tab},beatNow:()=>beat(ac.currentTime),drones,open,get strips(){return[mod,bend]},setLat,frozenOk,get bus(){return bus},get job(){return job},get pads(){return pads},downs,voices2:voices,tails,midi,voices,setup,voice,release,drum,BANK,KITS,get live(){return live},get phys(){return phys},get pot(){return pot},rowNo,get layers(){return layers},unpack,pack,loopV,get ac(){return ac},set ac(x){ac=x}};
+window._t={ledWant,drumCol,padName,voice,setMod,micBufs,get micLeft(){return micJobs.length+(micBusy?1:0)},get micW(){return micW},ledPk,led7,led8,ledFind,mic,micLoad,micPitch,micBuf,get mine(){return mine},resOf,get spare(){return spare},openLoops,loopList,stretch,strs,loopFiles,unzip,readPack,kitFile,putScene,pxDef,get bpmNow(){return bpmNow},setKit,get mykits(){return mykits},get kitv(){return kitv},openKit,kitList,openPacks,sortPack,get sets(){return sets},get setName(){return setName},pads8(k){lmap={};for(const t in pot)pot[t].sw=pot[t].back='';[36,37,42,46,39,41,47,49].forEach((n,i)=>lmap['n10:'+n]=i);},param:setParam,fmImport,fmc,fmw,setPanel,pick(n){for(const c in BANK){const o=BANK[c].find(x=>x.n===n);if(o){cat=c;choose(o);return n}}},step(d){nudge(d)},get fxHold(){return !!potHold},get fxKey(){return pot[tab].back},FX,fxv,setFx,fxs,chains,get lp(){return lp},smps,addSmp,act,get scene(){return scene},get tab(){return tab},beatNow:()=>beat(ac.currentTime),drones,open,get strips(){return[mod,bend]},setLat,frozenOk,get bus(){return bus},get job(){return job},get pads(){return pads},downs,voices2:voices,tails,midi,voices,setup,voice,release,drum,BANK,KITS,get live(){return live},get phys(){return phys},get pot(){return pot},rowNo,get layers(){return layers},unpack,pack,loopV,get ac(){return ac},set ac(x){ac=x}};
 }
 </script>
 </body>
