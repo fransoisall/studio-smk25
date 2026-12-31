@@ -171,7 +171,8 @@ details{margin-top:14px}summary{cursor:pointer;min-height:44px;padding-top:9px}
 <div class="row"><button class="main" id="ledread">Lire les couleurs du clavier</button><label>Mémoire affichée sur le clavier <select id="ledm"></select></label></div>
 <div id="ledok" hidden><div id="ledg"></div>
 <div class="row"><button id="ledlive">Mêmes couleurs que le Live</button><button id="ledall">Tous comme le pad 1</button><button id="ledback">Remettre les couleurs d’avant</button><button id="ledsave">Garder après extinction</button></div></div>
-<p class="tip" id="ledsay" role="status">Reliez le clavier, puis lisez ses couleurs. Rien n’est modifié pendant la lecture.</p><details><summary>Diagnostic (couleurs et son)</summary><div class="row"><button id="ledcopy">Copier le diagnostic</button></div><pre id="leddiag" style="white-space:pre-wrap;font-size:13px;user-select:text"></pre></details></details></div>
+<p class="tip" id="ledsay" role="status">Reliez le clavier, puis lisez ses couleurs. Rien n’est modifié pendant la lecture.</p></details>
+<details id="diag"><summary>Diagnostic</summary><div class="row"><button id="ledcopy">Copier le diagnostic</button><span class="tip" id="diagt"></span></div><pre id="leddiag" style="white-space:pre-wrap;font-size:13px;user-select:text;max-height:30vh;overflow:auto;margin:8px 0 0"></pre></details></div>
 <div class="tiroir" id="d-projet">
 <div class="row"><input type="text" id="pname" maxlength="40" placeholder="Nom du projet" aria-label="Nom du projet"><button class="main" id="psave">Enregistrer le projet</button><button id="pnew">Nouveau projet</button></div>
 <div class="row"><select id="plist" aria-label="Projets enregistrés"></select><button id="popen">Ouvrir</button><button id="pdel">Supprimer</button></div>
@@ -2244,7 +2245,7 @@ function draw(){
 /* ---------- Couleurs des pads du clavier ----------
    Même protocole que MidiSuite (relevé par les projets smc-pad et DiscoFloor). On lit d'abord toute la mémoire, on n'écrit
    que si on y reconnaît la structure du SMK-25 II, et seulement les octets de couleur. */
-let ledLog=[];const ledNote=t=>{ledLog.push(t);if(ledLog.length>70)ledLog.splice(35,1);$('leddiag').textContent=ledLog.join(String.fromCharCode(10))},ledH=a=>[...a].map(x=>x.toString(16).padStart(2,'0')).join(' ');
+let ledLog=[];const ledNote=t=>{ledLog.push(t);if(ledLog.length>70)ledLog.splice(35,1);if($('diag').open)diagTxt()},ledH=a=>[...a].map(x=>x.toString(16).padStart(2,'0')).join(' ');
 const LED={R:5,P:2504,PAD:126,REC:74,MAX:20032,CH:1009},ledPk=(op,b)=>{const n=b.length;return[0,0x59,op,n&255,n>>8&255,n>>16&255,...b,~b.reduce((a,x)=>a+x,0)&255]},
   ledLe=(v,n)=>Array.from({length:n},(_,i)=>v>>>(8*i)&255),
   led7=a=>{const o=[0xf0];let c=0,n=0;for(const x of a){c|=x<<n;n+=8;while(n>=7){o.push(c&127);c>>=7;n-=7}}if(n)o.push(c&127);o.push(0xf7);return o},
@@ -2365,7 +2366,9 @@ $('ledgo').onclick=async()=>{
   if(!scene.some(Boolean))return say('Posez d’abord des boucles sur les pads.');
   ledSet(true);ledTell=true;const ok=await ledSync();ledTell=false;
   if(ok)say('Couleurs envoyées : le clavier suit maintenant le Live.');else{const t=$('ledsay').textContent;ledFail(ledDev());say(t)}};
-ledUi();$('ledcopy').onclick=async()=>{const t=sonDiag()+String.fromCharCode(10)+'Studio SMK-25, '+navigator.userAgent.replace(/.*(CrOS|Android|Windows|Mac)/,'$1').slice(0,60)+String.fromCharCode(10)+(ledLog.join(String.fromCharCode(10))||'Aucun essai pour le moment.');try{await navigator.clipboard.writeText(t);ledSay('Diagnostic copié : collez-le dans la conversation.')}catch{ledSay('Copie impossible : faites une capture d’écran du diagnostic.')}};
+ledUi();$('ledcopy').onclick=async()=>{const t=diagTxt();try{await navigator.clipboard.writeText(t);say('Diagnostic copié : collez-le dans la conversation.')}catch{say('Copie impossible : faites une capture d’écran du diagnostic.')}};
+function diagTxt(){const n=String.fromCharCode(10),t=[sonDiag(),'boucles : '+(tab==='live'?`Live, ${act.size} en lecture, ${scene.filter(l=>l&&!l.smp).length} jouées au clavier, ${scene.filter(l=>l?.smp).length} audio, ${scene.filter(l=>l?.frz).length} prêtes`:`Studio, ${layers.length} dont ${layers.filter(l=>l.frz).length} prêtes`),'appareil : '+navigator.userAgent.replace(/.*(CrOS|Android|Windows|Mac)/,'$1').slice(0,80),'couleurs du clavier :',ledLog.join(n)||'aucun essai'].join(n);$('leddiag').textContent=t;return t}
+$('diag').ontoggle=()=>{if($('diag').open)diagTxt()};setInterval(()=>{if(panel==='connexion'&&$('diag').open)diagTxt()},1000);
 $('ledsave').onclick=()=>ledDo(async io=>{ledSay('Enregistrement dans le clavier…');await ledPut(io,0,[]);ledSay('Enregistré. Éteignez puis rallumez le clavier pour vérifier.')});
 fillKits('0');setPanel(panel);setView(view);choose(BANK.Pianos[0]);drawPads();drawProjects();drawLayers();
 {const a=load('smk-auto',null);if(a)try{unpack(a);clean=!a.dirty;if(layers.length)say('Votre dernier travail a été retrouvé.')}catch{}}
